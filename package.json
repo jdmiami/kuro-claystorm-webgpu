@@ -1,0 +1,13 @@
+{
+  "name": "kuro-claystorm-webgpu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "KURO: CLAYSTORM — AAA 3D WebGPU Stop-Motion Clay Martial Fighter with GPU MLS-MPM Particle Clay Physics and NVIDIA TinyNeDO v3 Neural Cloth",
+  "scripts": {
+    "dev": "node deploy/gpu-ai/server.mjs",
+    "start": "node deploy/gpu-ai/server.mjs",
+    "build": "node scripts/bundle-artifact.mjs",
+    "gpuai:dry-run": "node deploy/gpu-ai/launch-gpuai.mjs"
+  }
+}

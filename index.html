@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>KURO: CLAYSTORM — WebGPU MLS-MPM Clay &amp; NVIDIA TinyNeDO 3D Fighter</title>
+  <meta name="description" content="Stop-motion 3D WebGPU clay martial fighter powered by GPU MLS-MPM particle clay bodies, NVIDIA TinyNeDO v3 neural cloth garments, localized limb loss, and 6-limb anatomical controls.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="src/styles/main.css">
+</head>
+<body data-screen="title">
+  <!-- Full-viewport Native WebGPU 3D Canvas -->
+  <canvas id="game-canvas" aria-label="KURO: CLAYSTORM 3D WebGPU Arena"></canvas>
+
+  <!-- Subtle stop-motion tactile clay grain overlay (inline SVG data URI, zero external URLs) -->
+  <div class="clay-grain-overlay" aria-hidden="true"></div>
+
+  <!-- WebGPU Fallback Banner (only shown if navigator.gpu fails) -->
+  <section id="webgpu-error" class="clay-card webgpu-error" hidden aria-live="assertive">
+    <h1 class="clay-heading">WebGPU Required</h1>
+    <p id="webgpu-error-msg">KURO: CLAYSTORM runs GPU MLS-MPM clay particle physics and NVIDIA TinyNeDO v3 neural cloth directly on WebGPU.</p>
+    <p class="clay-muted">Open in Chrome 113+, Edge 113+, or Safari 18+ over localhost or HTTPS.</p>
+  </section>
+
+  <!-- Compact Persistent Top HUD Bar (< 10% viewport height) -->
+  <header id="hud-topbar" class="hud-topbar">
+    <div id="hud-brand-pill" class="clay-pill brand-pill">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span class="brand-title">KURO: CLAYSTORM</span>
+      <span id="tech-badge" class="tech-badge">WebGPU · NeDO v3</span>
+    </div>
+
+    <!-- Live Combat Status Bar (visible during fight & training) -->
+    <div id="combat-hud" class="combat-hud" hidden>
+      <!-- P1 Clay Fighter Status + Anatomical Doll -->
+      <div class="fighter-hud fighter-hud-p1">
+        <div class="doll-wrap" title="P1 Clay Limb Integrity">
+          <svg id="p1-doll" class="clay-doll" viewBox="0 0 44 54" aria-label="Player 1 Limb Integrity">
+            <circle class="doll-part" data-limb="head" cx="22" cy="9" r="6.5" />
+            <rect class="doll-part" data-limb="core" x="15" y="17" width="14" height="14" rx="6" />
+            <ellipse class="doll-part" data-limb="butt" cx="22" cy="33" rx="8.5" ry="5" />
+            <rect class="doll-part" data-limb="lArm" x="4" y="17" width="9" height="16" rx="4.5" />
+            <rect class="doll-part" data-limb="rArm" x="31" y="17" width="9" height="16" rx="4.5" />
+            <rect class="doll-part" data-limb="lLeg" x="11" y="36" width="9" height="16" rx="4.5" />
+            <rect class="doll-part" data-limb="rLeg" x="24" y="36" width="9" height="16" rx="4.5" />
+          </svg>
+        </div>
+        <div class="meter-stack">
+          <div class="meter-row-top">
+            <span id="p1-name" class="fighter-name">KAZE</span>
+            <span id="p1-loco" class="loco-tag">STRIDE</span>
+            <div class="win-pips" aria-label="P1 Round Wins">
+              <span id="p1-win-1" class="win-pip"></span>
+              <span id="p1-win-2" class="win-pip"></span>
+            </div>
+            <span id="p1-hp-val" class="hp-num">1000</span>
+          </div>
+          <div class="clay-bar hp-bar">
+            <div id="p1-hp-trail" class="hp-trail" style="width:100%"></div>
+            <div id="p1-hp-fill" class="hp-fill hp-fill-p1" style="width:100%"></div>
+          </div>
+          <div class="sub-bars">
+            <div class="clay-bar posture-bar" title="Posture Fracture">
+              <div id="p1-posture" class="posture-fill" style="width:0%"></div>
+            </div>
+            <div class="clay-bar ki-bar" title="Clay Burst Ki">
+              <div id="p1-ki" class="ki-fill" style="width:35%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Clay Round Clock -->
+      <div class="clock-pod clay-pill">
+        <span id="hud-round-label" class="clock-round">R1</span>
+        <span id="hud-timer" class="clock-time">99</span>
+        <span id="hud-fps" class="clock-fps">60 FPS</span>
+      </div>
+
+      <!-- P2 Clay Fighter Status + Anatomical Doll -->
+      <div class="fighter-hud fighter-hud-p2">
+        <div class="meter-stack">
+          <div class="meter-row-top meter-row-p2">
+            <span id="p2-hp-val" class="hp-num">1000</span>
+            <div class="win-pips" aria-label="P2 Round Wins">
+              <span id="p2-win-1" class="win-pip"></span>
+              <span id="p2-win-2" class="win-pip"></span>
+            </div>
+            <span id="p2-loco" class="loco-tag">STRIDE</span>
+            <span id="p2-name" class="fighter-name">KURO</span>
+          </div>
+          <div class="clay-bar hp-bar hp-bar-rtl">
+            <div id="p2-hp-trail" class="hp-trail" style="width:100%"></div>
+            <div id="p2-hp-fill" class="hp-fill hp-fill-p2" style="width:100%"></div>
+          </div>
+          <div class="sub-bars">
+            <div class="clay-bar ki-bar" title="Clay Burst Ki">
+              <div id="p2-ki" class="ki-fill" style="width:35%"></div>
+            </div>
+            <div class="clay-bar posture-bar" title="Posture Fracture">
+              <div id="p2-posture" class="posture-fill" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="doll-wrap" title="P2 Clay Limb Integrity">
+          <svg id="p2-doll" class="clay-doll" viewBox="0 0 44 54" aria-label="Player 2 Limb Integrity">
+            <circle class="doll-part" data-limb="head" cx="22" cy="9" r="6.5" />
+            <rect class="doll-part" data-limb="core" x="15" y="17" width="14" height="14" rx="6" />
+            <ellipse class="doll-part" data-limb="butt" cx="22" cy="33" rx="8.5" ry="5" />
+            <rect class="doll-part" data-limb="lArm" x="4" y="17" width="9" height="16" rx="4.5" />
+            <rect class="doll-part" data-limb="rArm" x="31" y="17" width="9" height="16" rx="4.5" />
+            <rect class="doll-part" data-limb="lLeg" x="11" y="36" width="9" height="16" rx="4.5" />
+            <rect class="doll-part" data-limb="rLeg" x="24" y="36" width="9" height="16" rx="4.5" />
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact Utility Clay Buttons -->
+    <div class="topbar-actions">
+      <button id="btn-efficiency" class="clay-icon-btn clay-eff-btn" type="button" aria-pressed="false" aria-label="Toggle Full Efficiency Mode for Maximum Browser FPS">
+        <span>⚡ Full Efficiency</span>
+      </button>
+      <button id="btn-stage-picker" class="clay-icon-btn" type="button" popovertarget="popover-stage" aria-label="Select Arena Stage">
+        <span>Arena</span>
+      </button>
+      <button id="btn-settings" class="clay-icon-btn" type="button" popovertarget="popover-settings" aria-label="Settings and NeDO Fabric">
+        <span>Studio</span>
+      </button>
+      <button id="btn-toggle-pad" class="clay-icon-btn" type="button" aria-pressed="true" aria-label="Toggle 6-Limb Clay Pad">
+        <span>Limb Pad</span>
+      </button>
+      <button id="btn-pause" class="clay-icon-btn clay-icon-accent" type="button" hidden aria-label="Pause Match">
+        <span>Pause</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Live Callouts & Center Stop-Motion Banner -->
+  <div id="callout-p1" class="clay-callout callout-p1" hidden aria-live="polite">
+    <strong class="callout-title"></strong>
+    <span class="callout-sub"></span>
+  </div>
+  <div id="callout-p2" class="clay-callout callout-p2" hidden aria-live="polite">
+    <strong class="callout-title"></strong>
+    <span class="callout-sub"></span>
+  </div>
+  <div id="center-banner" class="center-banner" hidden aria-live="polite">
+    <div id="banner-main" class="banner-main">ROUND 1</div>
+    <div id="banner-sub" class="banner-sub">SCULPT OR SHATTER</div>
+  </div>
+
+  <!-- Title & Character Select Stop-Motion Claymorphism Overlay (floats cleanly around live 3D showcase!) -->
+  <main id="title-overlay" class="title-overlay">
+    <section id="title-hero" class="title-hero">
+      <div class="clay-pill showcase-pill">
+        <span id="showcase-stage-label">Live WebGPU Showcase · Storm-Lit Basalt Shrine</span>
+        <span class="pill-sep">·</span>
+        <span id="showcase-sim-label">MLS-MPM Clay + TinyNeDO v3 Cloth</span>
+      </div>
+      <h1 class="hero-title">KURO: CLAYSTORM</h1>
+      <p class="hero-sub">Pure GPU particle clay warriors in NVIDIA TinyNeDO garments. Dent, morph, pop limbs off, butt-slam, and vacuum fallen clay into patchwork limbs.</p>
+      <div class="mode-dock">
+        <button id="btn-play-arcade" class="clay-btn clay-btn-primary" type="button" data-mode="arcade">
+          <span class="btn-kicker">1P CAMPAIGN</span>
+          <span class="btn-main">Arcade Duel</span>
+        </button>
+        <button id="btn-play-versus" class="clay-btn" type="button" data-mode="versus">
+          <span class="btn-kicker">LOCAL 2P</span>
+          <span class="btn-main">Clay Versus</span>
+        </button>
+        <button id="btn-play-training" class="clay-btn clay-btn-jade" type="button" data-mode="training">
+          <span class="btn-kicker">DOJO LAB</span>
+          <span class="btn-main">Clay Sculpt Lab</span>
+        </button>
+        <button id="btn-hero-efficiency" class="clay-btn clay-btn-eff" type="button" aria-pressed="false">
+          <span class="btn-kicker">ULTRA-FAST WEBGPU</span>
+          <span class="btn-main" id="hero-eff-label">⚡ Efficiency: Off</span>
+        </button>
+        <button id="btn-open-codex" class="clay-btn clay-btn-soft" type="button">
+          <span class="btn-kicker">6-LIMB GUIDE</span>
+          <span class="btn-main">Controls &amp; Codex</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Fighter & Cloth Select Sculpted Clay Dock -->
+    <section id="select-panel" class="select-panel clay-card" hidden aria-label="Clay Warrior and Cloth Select">
+      <div class="select-header">
+        <button id="btn-back-title" class="clay-pill-btn" type="button">← Modes</button>
+        <div class="select-title-wrap">
+          <span id="select-mode-label" class="select-kicker">ARCADE DUEL</span>
+          <h2 class="select-heading">Choose Clay Fighter &amp; NeDO Cloth</h2>
+        </div>
+        <button id="btn-start-match" class="clay-btn clay-btn-primary select-go-btn" type="button">
+          Enter Arena →
+        </button>
+      </div>
+
+      <div class="warrior-grid" role="group" aria-label="Player 1 Clay Archetype">
+        <button id="card-kaze" class="clay-warrior-card" type="button" data-archetype="kaze" aria-pressed="true">
+          <span class="clay-swatch" style="--swatch:#43b39c"></span>
+          <strong class="w-name">KAZE</strong>
+          <span class="w-role">Jade Clay Ronin</span>
+          <span class="w-cloth">Silk Tunic + Sash</span>
+        </button>
+        <button id="card-kuro" class="clay-warrior-card" type="button" data-archetype="kuro" aria-pressed="false">
+          <span class="clay-swatch" style="--swatch:#e69e38"></span>
+          <strong class="w-name">KURO</strong>
+          <span class="w-role">Ochre Kiln Brawler</span>
+          <span class="w-cloth">Linen Tunic + Sash</span>
+        </button>
+        <button id="card-shin" class="clay-warrior-card" type="button" data-archetype="shin" aria-pressed="false">
+          <span class="clay-swatch" style="--swatch:#ebe0cc"></span>
+          <strong class="w-name">SHIN</strong>
+          <span class="w-role">Porcelain Sun Lancer</span>
+          <span class="w-cloth">Silk Tunic + Sash</span>
+        </button>
+        <button id="card-raijin" class="clay-warrior-card" type="button" data-archetype="raijin" aria-pressed="false">
+          <span class="clay-swatch" style="--swatch:#db5540"></span>
+          <strong class="w-name">RAIJIN</strong>
+          <span class="w-role">Cinder Clay Striker</span>
+          <span class="w-cloth">Heavy Gi + Sash</span>
+        </button>
+      </div>
+
+      <div class="select-footer-row">
+        <div class="control-group">
+          <span class="group-label">Opponent Clay</span>
+          <div class="seg-clay" role="group" aria-label="Opponent Archetype">
+            <button id="p2-kaze" class="seg-clay-btn" type="button" data-p2="kaze" aria-pressed="false">Kaze</button>
+            <button id="p2-kuro" class="seg-clay-btn" type="button" data-p2="kuro" aria-pressed="true">Kuro</button>
+            <button id="p2-shin" class="seg-clay-btn" type="button" data-p2="shin" aria-pressed="false">Shin</button>
+            <button id="p2-raijin" class="seg-clay-btn" type="button" data-p2="raijin" aria-pressed="false">Raijin</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="group-label">AI Difficulty</span>
+          <div class="seg-clay" role="group" aria-label="AI Difficulty">
+            <button id="diff-novice" class="seg-clay-btn" type="button" data-diff="novice" aria-pressed="false">Novice</button>
+            <button id="diff-adept" class="seg-clay-btn" type="button" data-diff="adept" aria-pressed="true">Adept</button>
+            <button id="diff-master" class="seg-clay-btn" type="button" data-diff="master" aria-pressed="false">Master</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="group-label">NeDO Fabric</span>
+          <div class="seg-clay" role="group" aria-label="TinyNeDO Cloth Weave">
+            <button id="weave-silk" class="seg-clay-btn" type="button" data-weave="silk" aria-pressed="true">Silk</button>
+            <button id="weave-linen" class="seg-clay-btn" type="button" data-weave="linen" aria-pressed="false">Linen</button>
+            <button id="weave-denim" class="seg-clay-btn" type="button" data-weave="denim" aria-pressed="false">Heavy Gi</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Dojo Training Telemetry Clay Pill -->
+  <aside id="training-pill" class="clay-card training-pill" hidden aria-label="Dojo Frame & Clay Telemetry">
+    <div class="tr-stat"><span class="tr-k">Move</span><strong id="tr-move">—</strong></div>
+    <div class="tr-stat"><span class="tr-k">Target</span><strong id="tr-target">—</strong></div>
+    <div class="tr-stat"><span class="tr-k">Adv</span><strong id="tr-adv">0F</strong></div>
+    <div class="tr-stat"><span class="tr-k">S / A / R</span><strong id="tr-frames">0 / 0 / 0</strong></div>
+    <div class="tr-stat"><span class="tr-k">Dmg</span><strong id="tr-dmg">0 / 0</strong></div>
+    <div class="tr-stat"><span class="tr-k">Floor Clay</span><strong id="tr-floor">0</strong></div>
+    <label class="tr-select-wrap">
+      <span>Dummy</span>
+      <select id="select-ai-stance" class="clay-select">
+        <option value="cpu">CPU Spar</option>
+        <option value="stand">Stand Still</option>
+        <option value="guard">Auto Guard</option>
+      </select>
+    </label>
+  </aside>
+
+  <!-- Sculpted Stop-Motion 6-Limb Anatomical Control Pad (Clickable Mouse + Multi-Touch + Live Crumble State!) -->
+  <section id="limb-pad" class="limb-pad" hidden aria-label="6-Limb Clay Controls">
+    <!-- Left Movement Stick + Floor Clay Pool Indicator -->
+    <div class="pad-left-col">
+      <div id="touch-stick" class="clay-stick" role="application" aria-label="Movement Joystick">
+        <div class="stick-hint">MOVE / JUMP</div>
+        <div id="touch-stick-knob" class="clay-stick-knob" aria-hidden="true"></div>
+      </div>
+      <div class="clay-pill floor-clay-pill" title="Fallen clay available to vacuum and regrow missing limbs">
+        <span>Floor Clay</span>
+        <strong id="floor-clay-val">0</strong>
+      </div>
+    </div>
+
+    <!-- Right Anatomical 6-Limb Body-Map Cluster -->
+    <div class="pad-right-cluster">
+      <!-- Directional Aim Selector (High = Head, Mid = Arms/Core, Low = Legs/Butt) -->
+      <div class="aim-strip clay-pill" role="group" aria-label="Target Limb Height">
+        <span class="aim-label">AIM</span>
+        <button id="aim-high" class="aim-btn" type="button" data-aim="high" aria-pressed="false">High (Head)</button>
+        <button id="aim-mid" class="aim-btn" type="button" data-aim="mid" aria-pressed="true">Mid (Arms)</button>
+        <button id="aim-low" class="aim-btn" type="button" data-aim="low" aria-pressed="false">Low (Legs)</button>
+      </div>
+
+      <div class="bodymap-grid">
+        <!-- Row 1: HEAD (top center) + Utility Guard & Dash -->
+        <button id="limb-btn-guard" class="clay-util-btn" type="button" data-pad-action="guard">
+          <span class="l-key">SPC</span>
+          <span class="l-name">Guard / Parry</span>
+        </button>
+        <button id="limb-btn-head" class="clay-limb-btn limb-head" type="button" data-limb-btn="head">
+          <span class="l-key">H</span>
+          <span class="l-name">HEAD</span>
+          <span class="l-mass" id="mass-head">100%</span>
+        </button>
+        <button id="limb-btn-dash" class="clay-util-btn" type="button" data-pad-action="dash">
+          <span class="l-key">SHF</span>
+          <span class="l-name">Dash</span>
+        </button>
+
+        <!-- Row 2: L-ARM · BUTT · R-ARM -->
+        <button id="limb-btn-lArm" class="clay-limb-btn limb-arm" type="button" data-limb-btn="lArm">
+          <span class="l-key">U</span>
+          <span class="l-name">L-ARM</span>
+          <span class="l-mass" id="mass-lArm">100%</span>
+        </button>
+        <button id="limb-btn-butt" class="clay-limb-btn limb-butt" type="button" data-limb-btn="butt">
+          <span class="l-key">L</span>
+          <span class="l-name">BUTT</span>
+          <span class="l-mass" id="mass-butt">100%</span>
+        </button>
+        <button id="limb-btn-rArm" class="clay-limb-btn limb-arm" type="button" data-limb-btn="rArm">
+          <span class="l-key">I</span>
+          <span class="l-name">R-ARM</span>
+          <span class="l-mass" id="mass-rArm">100%</span>
+        </button>
+
+        <!-- Row 3: L-LEG · REGROW ABSORB · R-LEG -->
+        <button id="limb-btn-lLeg" class="clay-limb-btn limb-leg" type="button" data-limb-btn="lLeg">
+          <span class="l-key">J</span>
+          <span class="l-name">L-LEG</span>
+          <span class="l-mass" id="mass-lLeg">100%</span>
+        </button>
+        <button id="limb-btn-absorb" class="clay-util-btn clay-absorb-btn" type="button" data-pad-action="absorb" title="Hold Down + Guard to vacuum fallen clay and regrow patchwork limbs!">
+          <span class="l-key">S+SPC</span>
+          <span class="l-name">Absorb Clay</span>
+        </button>
+        <button id="limb-btn-rLeg" class="clay-limb-btn limb-leg" type="button" data-limb-btn="rLeg">
+          <span class="l-key">K</span>
+          <span class="l-name">R-LEG</span>
+          <span class="l-mass" id="mass-rLeg">100%</span>
+        </button>
+      </div>
+
+      <!-- Full-Ki Claystorm Nova Trigger -->
+      <button id="limb-btn-burst" class="clay-burst-btn" type="button" data-pad-action="burst" disabled>
+        <span>O · CLAYSTORM SPLAT NOVA</span>
+        <span id="burst-ki-label">35% KI</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Native [popover] Arena Stage Selector -->
+  <div id="popover-stage" class="clay-popover" popover>
+    <div class="pop-header">Sculpted 3D Arena</div>
+    <div class="pop-list">
+      <button id="stage-shrine" class="clay-stage-btn" type="button" data-stage="shrine" aria-pressed="true">
+        <strong>Storm-Lit Basalt Shrine</strong>
+        <span>3D Coastal Ocean · Golden Sunset · Torii</span>
+      </button>
+      <button id="stage-courtyard" class="clay-stage-btn" type="button" data-stage="courtyard" aria-pressed="false">
+        <strong>Moonlit Bamboo Courtyard</strong>
+        <span>Rain-Rippled Moat · Swaying Bamboo</span>
+      </button>
+      <button id="stage-sanctum" class="clay-stage-btn" type="button" data-stage="sanctum" aria-pressed="false">
+        <strong>Solar Forge Sanctum</strong>
+        <span>Volcanic Magma · Bronze Obelisks</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Native [popover] Studio, MPM Clay Density & TinyNeDO Cloth Settings -->
+  <div id="popover-settings" class="clay-popover" popover>
+    <div class="pop-header">Clay &amp; NeDO Studio</div>
+    <div class="setting-row">
+      <span class="setting-label">MPM Clay Density</span>
+      <div class="seg-clay" role="group" aria-label="Clay Particle Density">
+        <button id="qual-efficient" class="seg-clay-btn" type="button" data-quality="efficient" aria-pressed="false">⚡ Eco</button>
+        <button id="qual-balanced" class="seg-clay-btn" type="button" data-quality="balanced" aria-pressed="true">Balanced</button>
+        <button id="qual-high" class="seg-clay-btn" type="button" data-quality="high" aria-pressed="false">High</button>
+        <button id="qual-ultra" class="seg-clay-btn" type="button" data-quality="ultra" aria-pressed="false">Ultra</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">TinyNeDO Weave</span>
+      <div class="seg-clay" role="group" aria-label="NeDO Cloth Weave">
+        <button id="set-weave-silk" class="seg-clay-btn" type="button" data-weave="silk" aria-pressed="true">Silk</button>
+        <button id="set-weave-linen" class="seg-clay-btn" type="button" data-weave="linen" aria-pressed="false">Linen</button>
+        <button id="set-weave-denim" class="seg-clay-btn" type="button" data-weave="denim" aria-pressed="false">Heavy Gi</button>
+      </div>
+    </div>
+    <label class="setting-row">
+      <span class="setting-label">Master Audio</span>
+      <input id="slider-master" class="clay-range" type="range" min="0" max="100" value="72">
+    </label>
+    <div class="setting-row">
+      <span class="setting-label">Mute Sound</span>
+      <button id="btn-mute-audio" class="clay-pill-btn" type="button" aria-pressed="false">Sound On</button>
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Reduced Motion</span>
+      <button id="btn-reduced-motion" class="clay-pill-btn" type="button" aria-pressed="false">Off</button>
+    </div>
+  </div>
+
+  <!-- Native <dialog> Pause Modal (zero role/aria-modal per Modern Web Guidance) -->
+  <dialog id="pause-dialog" class="clay-dialog" aria-labelledby="pause-title">
+    <div class="dialog-kicker">COMBAT PAUSED</div>
+    <h1 id="pause-title" class="dialog-title">Clay Duel Suspended</h1>
+    <p class="dialog-desc">Take a breath, inspect controls, or reshape the duel.</p>
+    <form method="dialog" class="dialog-actions">
+      <button id="btn-resume" class="clay-btn clay-btn-primary" value="resume" autofocus>Resume Duel</button>
+      <button id="btn-pause-codex" class="clay-btn" type="button">6-Limb Controls &amp; Codex</button>
+      <button id="btn-pause-restart" class="clay-btn" value="restart">Restart Round</button>
+      <button id="btn-return-select" class="clay-btn clay-btn-soft" value="select">Warrior Select</button>
+    </form>
+  </dialog>
+
+  <!-- Native <dialog> 6-Limb Controls & Clay Physics Codex (light-dismiss closedby="any") -->
+  <dialog id="codex-dialog" class="clay-dialog clay-dialog-wide" closedby="any" aria-labelledby="codex-title">
+    <div class="dialog-kicker">ANATOMICAL CLAY COMBAT GUIDE</div>
+    <h1 id="codex-title" class="dialog-title">6-Limb Controls &amp; Physics Codex</h1>
+    <div class="codex-grid">
+      <div class="codex-block">
+        <h2>6 Anatomical Limb Buttons (P1)</h2>
+        <ul>
+          <li><kbd>H</kbd> <strong>Head</strong> — Clay Headbutt / Hold: Bowling-Ball Cranial Ram</li>
+          <li><kbd>U</kbd> <strong>L-Arm</strong> — Left Clay Jab / Hold: Giant Mallet Smash</li>
+          <li><kbd>I</kbd> <strong>R-Arm</strong> — Right Clay Hook / Hold: Right Clay Hammer</li>
+          <li><kbd>L</kbd> <strong>Butt</strong> — Hip-Check Bash / Hold: Sumo Pancake Butt Slam / <strong>Air+L</strong>: Meteor Butt Drop!</li>
+          <li><kbd>J</kbd> <strong>L-Leg</strong> — Left Snap Kick / Hold: Elastic Whip Kick</li>
+          <li><kbd>K</kbd> <strong>R-Leg</strong> — Right Crescent Kick / Hold: Launcher Kick</li>
+        </ul>
+      </div>
+      <div class="codex-block">
+        <h2>Degradation, Targeting &amp; Patchwork Regrow</h2>
+        <ul>
+          <li><kbd>W</kbd>/<kbd>S</kbd> + Limb — Aim <strong>High</strong> (Head), <strong>Mid</strong> (Arms/Core), or <strong>Low</strong> (Legs/Butt)</li>
+          <li><strong>Lose Arm</strong> — Button crumbles &amp; TinyNeDO sleeve droops limp</li>
+          <li><strong>Lose 1 Leg</strong> — Forced to <strong>Hop</strong>; <strong>Lose 2 Legs</strong> — <strong>Butt-Scoot</strong>!</li>
+          <li><kbd>S</kbd> + <kbd>Space</kbd> — <strong>Vacuum Floor Clay</strong> (yours or enemy's!) to regrow <strong>Patchwork Limbs</strong></li>
+          <li><kbd>Space</kbd> (tap on hit) — <strong>Perfect Parry</strong> (0.18× slow-mo + 25 Ki)</li>
+          <li><kbd>O</kbd> / <kbd>Enter</kbd> (100 Ki) — <strong>Claystorm Splat Nova</strong></li>
+        </ul>
+      </div>
+    </div>
+    <form method="dialog" class="dialog-actions-row">
+      <button id="btn-close-codex" class="clay-btn clay-btn-primary" value="close" autofocus>Got It — Sculpt &amp; Fight</button>
+    </form>
+  </dialog>
+
+  <!-- Native <dialog> Victory Modal -->
+  <dialog id="victory-dialog" class="clay-dialog" aria-labelledby="victory-title">
+    <div class="dialog-kicker">MATCH COMPLETE</div>
+    <h1 id="victory-title" class="dialog-title">KAZE WINS!</h1>
+    <p id="victory-summary" class="dialog-desc">2 — 0 · Master of Stop-Motion Clay</p>
+    <form method="dialog" class="dialog-actions">
+      <button id="btn-rematch" class="clay-btn clay-btn-primary" value="rematch" autofocus>Rematch</button>
+      <button id="btn-victory-select" class="clay-btn clay-btn-soft" value="select">Warrior Select</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

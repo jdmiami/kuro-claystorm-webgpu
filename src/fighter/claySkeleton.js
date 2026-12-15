@@ -1,0 +1,330 @@
+/**
+ * 3D Sculpted Clay Fighter Skeleton & Expressive Stop-Motion Martial Pose Evaluator
+ * Outputs:
+ *   1. Exact world joint positions (`joints`) for combat hitboxes & TinyNeDO cloth pins/capsules
+ *   2. 12 oriented `BoneTransform` frames per fighter consumed directly by the WebGPU MLS-MPM compute shader
+ * Supports full locomotion degradation:
+ *   - 2 legs intact: martial stride
+ *   - 1 leg intact: asymmetric hop
+ *   - 0 legs intact: grounded butt-scooting / arm-crawling & butt-bounce!
+ */
+
+import { clamp, lerp } from '../engine/math3d.js';
+import { BONES_PER_FIGHTER } from '../physics/clayMpmEngine.js';
+
+function makeBasisFromSegment(a, b, fallbackAxis = [0, 1, 0]) {
+  let yx = b[0] - a[0], yy = b[1] - a[1], yz = b[2] - a[2];
+  let len = Math.hypot(yx, yy, yz);
+  if (len < 1e-4) {
+    yx = fallbackAxis[0]; yy = fallbackAxis[1]; yz = fallbackAxis[2];
+    len = Math.hypot(yx, yy, yz) || 1;
+  }
+  yx /= len; yy /= len; yz /= len;
+  // Build orthogonal X and Z axes
+  let refX = 0, refY = 0, refZ = 1;
+  if (Math.abs(yz) > 0.92) { refX = 1; refY = 0; refZ = 0; }
+  let xx = yy * refZ - yz * refY;
+  let xy = yz * refX - yx * refZ;
+  let xz = yx * refY - yy * refX;
+  const xl = Math.hypot(xx, xy, xz) || 1;
+  xx /= xl; xy /= xl; xz /= xl;
+  const zx = xy * yz - xz * yy;
+  const zy = xz * yx - xx * yz;
+  const zz = xx * yy - xy * yx;
+  return {
+    origin: [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5],
+    axisX: [xx, xy, xz],
+    axisY: [yx, yy, yz],
+    axisZ: [zx, zy, zz],
+  };
+}
+
+function solveTwoBone(root, target, l1, l2, bendHint) {
+  const dx = target[0] - root[0];
+  const dy = target[1] - root[1];
+  const dz = target[2] - root[2];
+  const d = clamp(Math.hypot(dx, dy, dz), 0.05, l1 + l2 - 0.01);
+  const ux = dx / d, uy = dy / d, uz = dz / d;
+  const cosA = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+  const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+
+  // Orthogonalize bendHint against u
+  const dotH = bendHint[0] * ux + bendHint[1] * uy + bendHint[2] * uz;
+  let bx = bendHint[0] - dotH * ux;
+  let by = bendHint[1] - dotH * uy;
+  let bz = bendHint[2] - dotH * uz;
+  const bl = Math.hypot(bx, by, bz) || 1;
+  bx /= bl; by /= bl; bz /= bl;
+
+  const mid = [
+    root[0] + (ux * cosA + bx * sinA) * l1,
+    root[1] + (uy * cosA + by * sinA) * l1,
+    root[2] + (uz * cosA + bz * sinA) * l1,
+  ];
+  const end = [root[0] + ux * d, root[1] + uy * d, root[2] + uz * d];
+  return [mid, end];
+}
+
+export function evaluateClaySkeleton(fighter, time) {
+  const f = fighter.facing >= 0 ? 1 : -1;
+  const px = fighter.pos[0];
+  const py = fighter.pos[1];
+  const pz = fighter.pos[2];
+  const limbs = fighter.limbs;
+  const anim = fighter.animState || 'idle';
+  const prog = clamp(fighter.animProgress || 0, 0, 1);
+  const aim = fighter.aimZone || 'mid'; // 'high' | 'mid' | 'low'
+  const legsIntact = (limbs.lLeg.intact ? 1 : 0) + (limbs.rLeg.intact ? 1 : 0);
+
+  // Stop-motion crisp 24fps-flavored micro bounce on idle/stride!
+  const breath = Math.sin(time * 3.8 + fighter.id * 1.7) * 0.035;
+  const walkCycle = time * 10.5 + fighter.id * 2.1;
+
+  // Base pelvis height degrades naturally as legs break off!
+  let pelvisY = 0.85 + breath;
+  let pelvisX = 0;
+  let torsoLean = 0.08;
+  let torsoTwist = 0.18;
+  let headTilt = 0;
+  let buttPush = 0;
+
+  if (legsIntact === 0) {
+    // Grounded butt-scooting / arm-crawling!
+    pelvisY = 0.22 + Math.abs(Math.sin(walkCycle * 0.9)) * (anim.startsWith('walk') ? 0.10 : 0.02);
+    torsoLean = 0.22;
+  } else if (legsIntact === 1) {
+    // Asymmetric hopping on 1 leg!
+    const hop = anim.startsWith('walk') ? Math.abs(Math.sin(walkCycle * 1.15)) * 0.22 : 0;
+    pelvisY = 0.82 + hop + breath;
+    torsoLean = 0.16;
+  }
+
+  if (anim === 'crouch' || anim === 'absorb') {
+    pelvisY = Math.min(pelvisY, 0.54);
+    torsoLean = 0.32;
+  } else if (anim === 'knockdown' || anim === 'defeat') {
+    pelvisY = 0.19;
+    torsoLean = -1.25;
+  } else if (anim === 'guard' || anim === 'parrySuccess') {
+    pelvisY -= 0.07;
+    torsoLean = -0.05;
+  } else if (anim === 'hitstun' || anim === 'guardCrush') {
+    torsoLean = -0.35 * Math.sin(prog * Math.PI);
+  } else if (anim === 'launched') {
+    torsoLean = -0.55;
+  }
+
+  // Aim vertical offset for deliberate High/Mid/Low limb sniping!
+  const aimY = aim === 'high' ? 0.34 : aim === 'low' ? -0.44 : 0.0;
+
+  // Expressive martial guard silhouette (+X = forward, +Y = up, +Z = right side)
+  let handL = [0.24, pelvisY + 0.44, -0.34];
+  let handR = [0.58, pelvisY + 0.36, 0.28];
+  let footL = [-0.25, 0.03, -0.18];
+  let footR = [0.27, 0.03, 0.18];
+  let headOff = [0.05, 0.68, 0];
+
+  if (anim === 'walkFwd' || anim === 'walkBack') {
+    const dir = anim === 'walkFwd' ? 1 : -1;
+    const s = Math.sin(walkCycle * dir);
+    const c = Math.cos(walkCycle * dir);
+    if (legsIntact === 2) {
+      footL = [s * 0.36, Math.max(0.04, c * 0.20), -0.18];
+      footR = [-s * 0.36, Math.max(0.04, -c * 0.20), 0.18];
+      handL = [0.34 - s * 0.18, pelvisY + 0.40, -0.30];
+      handR = [0.46 + s * 0.18, pelvisY + 0.36, 0.30];
+    } else if (legsIntact === 1) {
+      const lift = Math.max(0, Math.sin(walkCycle * 1.15)) * 0.16;
+      footL = [0.06, 0.04 + lift, -0.12];
+      footR = [0.06, 0.04 + lift, 0.12];
+      handL = [0.42, pelvisY + 0.48, -0.42];
+      handR = [0.42, pelvisY + 0.48, 0.42];
+    } else {
+      // Crawling / scooting hands reach forward on the floor!
+      handL = [0.44 + s * 0.24, 0.08, -0.34];
+      handR = [0.44 - s * 0.24, 0.08, 0.34];
+    }
+  } else if (anim === 'jump' || anim === 'fall' || anim === 'launched') {
+    footL = [-0.22, pelvisY - 0.56, -0.20];
+    footR = [0.26, pelvisY - 0.42, 0.20];
+    handL = [0.25, pelvisY + 0.62, -0.38];
+    handR = [0.42, pelvisY + 0.56, 0.38];
+  } else if (anim === 'guard' || anim === 'parrySuccess') {
+    handL = [0.48, pelvisY + 0.54, -0.16];
+    handR = [0.54, pelvisY + 0.48, 0.16];
+  } else if (anim === 'absorb') {
+    // Vacuum sculpting stance: both hands swirling downward over fallen floor clay!
+    const sw = Math.sin(time * 12);
+    handL = [0.42 + sw * 0.12, 0.26, -0.34];
+    handR = [0.42 - sw * 0.12, 0.26, 0.34];
+  } else if (anim === 'charging') {
+    // Hold-to-Morph windup anticipation!
+    const ch = clamp(fighter.chargeRatio || 0, 0, 1);
+    const cl = fighter.chargingLimb;
+    const tremble = Math.sin(time * 42) * 0.03 * ch;
+    if (cl === 'lArm') {
+      torsoTwist = -0.55;
+      handL = [-0.42 + tremble, pelvisY + 0.55 + aimY * 0.4, -0.46];
+    } else if (cl === 'rArm') {
+      torsoTwist = 0.55;
+      handR = [-0.42 + tremble, pelvisY + 0.55 + aimY * 0.4, 0.46];
+    } else if (cl === 'lLeg') {
+      footL = [-0.48 + tremble, pelvisY - 0.18, -0.26];
+    } else if (cl === 'rLeg') {
+      footR = [-0.48 + tremble, pelvisY - 0.18, 0.26];
+    } else if (cl === 'head') {
+      torsoLean = -0.32 * ch;
+      headOff = [-0.24 + tremble, 0.62, 0];
+    } else if (cl === 'butt') {
+      torsoLean = 0.48 * ch;
+      buttPush = -0.30 * ch;
+      pelvisY += 0.14 * ch;
+    }
+  } else if (anim.startsWith('lArm') || anim.startsWith('rArm')) {
+    const isLeft = anim.startsWith('lArm');
+    const isMorph = anim.endsWith('morph');
+    // Snappy martial windup -> explosive extension -> recovery
+    const punch = prog < 0.28 ? -prog / 0.28 * 0.45 : prog < 0.62 ? Math.sin(((prog - 0.28) / 0.34) * Math.PI * 0.5) : 1.0 - (prog - 0.62) / 0.38;
+    const ext = (isMorph ? 1.18 : 0.92) * punch;
+    torsoTwist = (isLeft ? 0.58 : -0.58) * punch;
+    torsoLean = 0.22 * punch;
+    if (isLeft) {
+      handL = [0.22 + ext, pelvisY + 0.42 + aimY, -0.18 + punch * 0.12];
+      handR = [0.22, pelvisY + 0.34, 0.32];
+    } else {
+      handR = [0.22 + ext, pelvisY + 0.42 + aimY, 0.18 - punch * 0.12];
+      handL = [0.22, pelvisY + 0.34, -0.32];
+    }
+  } else if (anim.startsWith('lLeg') || anim.startsWith('rLeg')) {
+    const isLeft = anim.startsWith('lLeg');
+    const isMorph = anim.endsWith('morph');
+    const kick = prog < 0.26 ? -prog / 0.26 * 0.35 : prog < 0.62 ? Math.sin(((prog - 0.26) / 0.36) * Math.PI * 0.5) : 1.0 - (prog - 0.62) / 0.38;
+    const ext = (isMorph ? 1.38 : 1.05) * kick;
+    torsoLean = -0.32 * kick;
+    const kickY = pelvisY + 0.14 + aimY + (isMorph ? 0.28 : 0.08) * kick;
+    if (isLeft) {
+      footL = [0.18 + ext, Math.max(0.14, kickY), -0.14 + kick * 0.12];
+      footR = [-0.14, 0.04, 0.14];
+    } else {
+      footR = [0.18 + ext, Math.max(0.14, kickY), 0.14 - kick * 0.12];
+      footL = [-0.14, 0.04, -0.14];
+    }
+  } else if (anim.startsWith('head')) {
+    const isMorph = anim.endsWith('morph');
+    const ram = prog < 0.25 ? -prog / 0.25 * 0.5 : prog < 0.65 ? Math.sin(((prog - 0.25) / 0.40) * Math.PI * 0.5) : 1.0 - (prog - 0.65) / 0.35;
+    torsoLean = 0.68 * ram;
+    headOff = [0.42 * ram * (isMorph ? 1.35 : 1.0), 0.52 - 0.12 * ram + aimY * 0.35, 0];
+    handL = [-0.28 * ram, pelvisY + 0.36, -0.44];
+    handR = [-0.28 * ram, pelvisY + 0.36, 0.44];
+  } else if (anim.startsWith('butt')) {
+    // Iconic turning Hip-Check / Sumo Pancake Butt Slam!!
+    const isAir = anim === 'butt_air';
+    const isMorph = anim === 'butt_morph' || isAir;
+    const slam = prog < 0.28 ? -prog / 0.28 * 0.4 : prog < 0.68 ? Math.sin(((prog - 0.28) / 0.40) * Math.PI * 0.5) : 1.0 - (prog - 0.68) / 0.32;
+    buttPush = (isMorph ? 0.62 : 0.44) * slam;
+    pelvisX = buttPush * 0.65;
+    torsoLean = -0.46 * slam;
+    torsoTwist = 1.15 * slam;
+    if (isAir) {
+      // Legs tucked wide, colossal clay butt dropping straight down!
+      footL = [0.22, pelvisY + 0.05, -0.42];
+      footR = [0.22, pelvisY + 0.05, 0.42];
+      handL = [-0.15, pelvisY + 0.68, -0.46];
+      handR = [-0.15, pelvisY + 0.68, 0.46];
+    } else {
+      handL = [-0.25, pelvisY + 0.50, -0.36];
+      handR = [-0.25, pelvisY + 0.50, 0.36];
+    }
+  } else if (anim === 'clay_burst') {
+    const burst = Math.sin(prog * Math.PI);
+    pelvisY += 0.22 * burst;
+    handL = [-0.35 + burst * 0.85, pelvisY + 0.55, -0.55];
+    handR = [-0.35 + burst * 0.85, pelvisY + 0.55, 0.55];
+  } else if (anim === 'victory') {
+    const cheer = Math.sin(time * 5.2) * 0.14;
+    handL = [0.15, pelvisY + 0.92 + cheer, -0.34];
+    handR = [0.15, pelvisY + 0.92 - cheer, 0.34];
+  }
+
+  // Hitstop micro-shudder
+  const jitter = fighter.inHitstop ? (Math.sin(time * 95) * 0.045) : 0;
+
+  // Build world-space joints
+  const toW = (lx, ly, lz) => [px + lx * f + jitter, Math.max(0.03, py + ly), pz + lz];
+  const pelvis = toW(pelvisX, pelvisY, 0);
+  const buttCenter = toW(pelvisX + buttPush * 0.45 - 0.10, pelvisY - 0.04, 0);
+  const chest = toW(pelvisX + Math.sin(torsoLean) * 0.46, pelvisY + Math.cos(torsoLean) * 0.46, 0);
+  const neck = toW(pelvisX + Math.sin(torsoLean) * 0.56, pelvisY + Math.cos(torsoLean) * 0.56, 0);
+  const head = toW(
+    pelvisX + Math.sin(torsoLean) * 0.58 + headOff[0],
+    pelvisY + Math.cos(torsoLean) * 0.52 + headOff[1] - 0.34,
+    headOff[2]
+  );
+
+  const shZ = 0.24;
+  const shTwistX = Math.sin(torsoTwist) * 0.14;
+  const shoulderL = [chest[0] + shTwistX * f, chest[1] + 0.04, chest[2] - shZ];
+  const shoulderR = [chest[0] - shTwistX * f, chest[1] + 0.04, chest[2] + shZ];
+
+  const handLW = toW(handL[0], handL[1], handL[2]);
+  const handRW = toW(handR[0], handR[1], handR[2]);
+  const [elbowL, wristL] = solveTwoBone(shoulderL, handLW, 0.34, 0.34, [-0.5 * f, -0.4, -0.7]);
+  const [elbowR, wristR] = solveTwoBone(shoulderR, handRW, 0.34, 0.34, [-0.5 * f, -0.4, 0.7]);
+
+  const hipL = [pelvis[0], pelvis[1] - 0.05, pelvis[2] - 0.14];
+  const hipR = [pelvis[0], pelvis[1] - 0.05, pelvis[2] + 0.14];
+  const footLW = toW(footL[0], footL[1], footL[2]);
+  const footRW = toW(footR[0], footR[1], footR[2]);
+  const [kneeL, ankleL] = solveTwoBone(hipL, footLW, 0.42, 0.42, [0.75 * f, 0.25, -0.2]);
+  const [kneeR, ankleR] = solveTwoBone(hipR, footRW, 0.42, 0.42, [0.75 * f, 0.25, 0.2]);
+
+  const joints = {
+    pelvis,
+    butt: buttCenter,
+    chest,
+    neck,
+    head,
+    shoulderL,
+    elbowL,
+    handL: wristL,
+    shoulderR,
+    elbowR,
+    handR: wristR,
+    hipL,
+    kneeL,
+    footL: ankleL,
+    hipR,
+    kneeR,
+    footR: ankleR,
+  };
+  fighter.joints = joints;
+
+  // Build 12 BoneTransform descriptors for the WebGPU MLS-MPM clay particle shader!
+  const sqBody = fighter.bodySquash || 0;
+  const mkBone = (a, b, limbKey, extraMorph = 1.0, extraSquash = 0.0) => {
+    const basis = makeBasisFromSegment(a, b);
+    const l = limbs[limbKey];
+    return {
+      ...basis,
+      morphScale: (l?.morphScale ?? 1.0) * extraMorph,
+      squash: clamp((l?.squash ?? 0) + sqBody + extraSquash, 0, 0.75),
+      intact: l ? Boolean(l.intact) : true,
+    };
+  };
+
+  const bones = new Array(BONES_PER_FIGHTER);
+  bones[0] = mkBone(pelvis, chest, 'core');
+  bones[1] = mkBone(neck, head, 'head', 1.0, headTilt * 0.1);
+  bones[2] = mkBone([buttCenter[0], buttCenter[1] - 0.08, buttCenter[2]], [buttCenter[0], buttCenter[1] + 0.08, buttCenter[2]], 'butt');
+  bones[3] = mkBone(shoulderL, elbowL, 'lArm');
+  bones[4] = mkBone(elbowL, wristL, 'lArm', limbs.lArm.morphScale > 1.2 ? 1.18 : 1.0);
+  bones[5] = mkBone(shoulderR, elbowR, 'rArm');
+  bones[6] = mkBone(elbowR, wristR, 'rArm', limbs.rArm.morphScale > 1.2 ? 1.18 : 1.0);
+  bones[7] = mkBone(hipL, kneeL, 'lLeg');
+  bones[8] = mkBone(kneeL, ankleL, 'lLeg', limbs.lLeg.morphScale > 1.2 ? 1.15 : 1.0);
+  bones[9] = mkBone(hipR, kneeR, 'rLeg');
+  bones[10] = mkBone(kneeR, ankleR, 'rLeg', limbs.rLeg.morphScale > 1.2 ? 1.15 : 1.0);
+  bones[11] = mkBone(chest, [chest[0] + f * 0.2, chest[1], chest[2]], 'core');
+
+  return { joints, bones };
+}

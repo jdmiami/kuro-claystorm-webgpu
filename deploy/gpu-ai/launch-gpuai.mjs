@@ -9,7 +9,7 @@
  * Examples:
  *   node deploy/gpu-ai/launch-gpuai.mjs
  *   node deploy/gpu-ai/launch-gpuai.mjs --gpu rtx_a4000 --hours 2 --region us-pref
- *   node deploy/gpu-ai/launch-gpuai.mjs --launch --gpu rtx_a4000 --hours 2
+ *   node deploy/gpu-ai/launch-gpuai.mjs --launch --gpu rtx_a4000 --hours 2 --max-price 0.20
  *   node deploy/gpu-ai/launch-gpuai.mjs --launch --mode bootstrap
  */
 
@@ -32,6 +32,7 @@ Options:
   --image <ref>       Custom container image (default: ${DEFAULT_CUSTOM_IMAGE})
   --mode <mode>       auto | bootstrap | image (default: auto)
   --name <name>       Instance name (default: kuro-claystorm-gpu)
+  --max-price <usd>   Max acceptable $/hr (enables bounded live price_changed retry)
   --launch            Actually provision the instance (default is dry-run)
   -h, --help          Show help`);
 }
@@ -44,6 +45,7 @@ function parseArgs(argv) {
     image: '',
     mode: 'auto',
     name: 'kuro-claystorm-gpu',
+    maxPrice: null,
     launch: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -66,6 +68,12 @@ function parseArgs(argv) {
       out.mode = argv[++i];
     } else if (a === '--name' && argv[i + 1]) {
       out.name = argv[++i];
+    } else if (a === '--max-price' && argv[i + 1]) {
+      const p = Number(argv[++i]);
+      if (!Number.isFinite(p) || p <= 0) {
+        throw new Error(`Invalid --max-price value: ${argv[i]}`);
+      }
+      out.maxPrice = p;
     } else {
       throw new Error(`Unknown or incomplete argument: ${a}`);
     }
@@ -119,7 +127,7 @@ function isUsPrefRegion(region) {
 }
 
 function selectOffering(rows, args) {
-  const filtered = (rows || []).filter(
+  let filtered = (rows || []).filter(
     (o) =>
       o.gpu_type === args.gpu &&
       o.gpu_count === 1 &&
@@ -128,8 +136,16 @@ function selectOffering(rows, args) {
       o.deployment_type === 'container'
   );
 
+  if (args.maxPrice !== null) {
+    filtered = filtered.filter((o) => o.price_per_hour <= args.maxPrice + 1e-9);
+  }
+
   if (filtered.length === 0) {
-    return { best: null, filteredCount: 0, reason: `No available 1x ${args.gpu} on_demand container offerings found.` };
+    return {
+      best: null,
+      filteredCount: 0,
+      reason: `No available 1x ${args.gpu} on_demand container offerings found${args.maxPrice !== null ? ` under $${args.maxPrice}/hr` : ''}.`,
+    };
   }
 
   const byPrice = [...filtered].sort((a, b) => {
@@ -277,6 +293,34 @@ async function resolveImageStrategy(args, best) {
   };
 }
 
+function buildLaunchPayload(args, best, resolved, overrideViewedPrice = null) {
+  const viewedPrice = overrideViewedPrice ?? best.price_per_hour;
+  const payload = {
+    name: args.name,
+    gpu_type: args.gpu,
+    gpu_count: 1,
+    region: best.region,
+    tier: 'on_demand',
+    offering_id: best.offering_id,
+    image: resolved.image,
+    ...(resolved.entrypoint ? { entrypoint: resolved.entrypoint } : {}),
+    ...(resolved.cmd ? { cmd: resolved.cmd } : {}),
+    ports: [{ port: 8080, protocol: 'http', primary: true }],
+    auto_terminate_hours: args.hours,
+    viewed_price_per_hour: viewedPrice,
+    env: {
+      PORT: '8080',
+      CLOUD_STREAM: '1',
+      CLOUD_DEFAULT: '1',
+      NVIDIA_DRIVER_CAPABILITIES: 'all',
+    },
+  };
+  if (args.maxPrice !== null) {
+    payload.max_price_per_hour = args.maxPrice;
+  }
+  return payload;
+}
+
 async function pollOperation(operationId, initialResourceId) {
   const startMs = Date.now();
   const maxWaitMs = 15 * 60 * 1000;
@@ -316,15 +360,110 @@ async function pollOperation(operationId, initialResourceId) {
       return { op, resourceId };
     }
     if (op.state === 'failed' || op.state === 'cancelled') {
-      throw new Error(
-        `GPU.ai launch ${op.state}: ${JSON.stringify(op.error || op)}`
-      );
+      const err = new Error(`GPU.ai launch ${op.state}: ${JSON.stringify(op.error || op)}`);
+      err.operation = op;
+      throw err;
     }
 
     await sleep(4000);
   }
 
   throw new Error(`Timed out waiting for operation ${operationId} (instance=${resourceId || 'unknown'}).`);
+}
+
+async function waitForRunningInstance(resourceId) {
+  const startMs = Date.now();
+  const maxWaitMs = 12 * 60 * 1000;
+  let lastKey = '';
+
+  while (Date.now() - startMs < maxWaitMs) {
+    const inst = await apiFetch(`/instances/${encodeURIComponent(resourceId)}`);
+    const elapsedSec = Math.round((Date.now() - startMs) / 1000);
+    const key = `${inst.status}|${inst.boot_phase || ''}`;
+    if (key !== lastKey) {
+      lastKey = key;
+      console.log(
+        `[boot +${elapsedSec}s] instance=${resourceId} status=${inst.status}` +
+          (inst.boot_phase ? ` boot_phase=${inst.boot_phase}` : '')
+      );
+    }
+
+    if (inst.status === 'running') {
+      const withCreds = await apiFetch(`/instances/${encodeURIComponent(resourceId)}?include=credentials`);
+      if (withCreds.connection?.app_url && withCreds.connection?.app_password) {
+        return withCreds;
+      }
+      // If connection credentials are still finalizing right at ready transition, wait briefly
+      if (elapsedSec < 30 || withCreds.connection?.app_url) {
+        await sleep(3000);
+        const retryCreds = await apiFetch(`/instances/${encodeURIComponent(resourceId)}?include=credentials`);
+        if (retryCreds.connection?.app_url) {
+          return retryCreds;
+        }
+      }
+      return withCreds;
+    }
+
+    if (inst.status === 'error' || inst.status === 'terminated' || inst.status === 'stopped') {
+      throw new Error(
+        `Instance ${resourceId} entered terminal state "${inst.status}"` +
+          (inst.status_reason ? `: ${inst.status_reason}` : '')
+      );
+    }
+
+    await sleep(5000);
+  }
+
+  throw new Error(`Timed out waiting for instance ${resourceId} to reach status=running.`);
+}
+
+async function submitAndAwaitLaunch(args, best, resolved) {
+  let payload = buildLaunchPayload(args, best, resolved);
+  let activeBest = best;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    console.log(`\n[LAUNCHING] Submitting POST /v1/instances (attempt ${attempt + 1}, offering=${activeBest.offering_id} @ $${payload.viewed_price_per_hour}/hr)...`);
+    const created = await apiFetch('/instances', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    if (created.warnings?.length) {
+      console.log('Warnings:', created.warnings.join('; '));
+    }
+
+    const operationId = created.operation_id;
+    if (!operationId) {
+      throw new Error(`Unexpected POST /instances response (missing operation_id): ${JSON.stringify(created)}`);
+    }
+
+    try {
+      const { op, resourceId } = await pollOperation(operationId, created.resource_id);
+      if (!resourceId) {
+        throw new Error(`Operation ${operationId} succeeded without resource_id: ${JSON.stringify(op)}`);
+      }
+      return { op, resourceId, best: activeBest };
+    } catch (err) {
+      const opErr = err.operation?.error;
+      const maxAllowed = args.maxPrice !== null ? args.maxPrice : activeBest.price_per_hour + 0.05;
+      if (attempt === 0 && opErr?.code === 'price_changed') {
+        const newPrice = Number(opErr.current_price_per_hour);
+        console.log(`Price changed during launch ($${payload.viewed_price_per_hour}/hr -> $${newPrice}/hr); re-checking live pricing (limit $${maxAllowed.toFixed(2)}/hr)...`);
+        const refreshedPricing = await apiFetch(`/pricing?gpu_type=${encodeURIComponent(args.gpu)}`);
+        const reselected = selectOffering(refreshedPricing.data, args);
+        if (reselected.best && reselected.best.price_per_hour <= maxAllowed + 1e-9) {
+          activeBest = reselected.best;
+          payload = buildLaunchPayload(args, activeBest, resolved);
+          continue;
+        }
+        if (Number.isFinite(newPrice) && newPrice <= maxAllowed + 1e-9) {
+          payload = buildLaunchPayload(args, activeBest, resolved, newPrice);
+          continue;
+        }
+      }
+      throw err;
+    }
+  }
 }
 
 async function main() {
@@ -338,27 +477,7 @@ async function main() {
   }
 
   const resolved = await resolveImageStrategy(args, best);
-
-  const payload = {
-    name: args.name,
-    gpu_type: args.gpu,
-    gpu_count: 1,
-    region: best.region,
-    tier: 'on_demand',
-    offering_id: best.offering_id,
-    image: resolved.image,
-    ...(resolved.entrypoint ? { entrypoint: resolved.entrypoint } : {}),
-    ...(resolved.cmd ? { cmd: resolved.cmd } : {}),
-    ports: [{ port: 8080, protocol: 'http', primary: true }],
-    auto_terminate_hours: args.hours,
-    viewed_price_per_hour: best.price_per_hour,
-    env: {
-      PORT: '8080',
-      CLOUD_STREAM: '1',
-      CLOUD_DEFAULT: '1',
-      NVIDIA_DRIVER_CAPABILITIES: 'all',
-    },
-  };
+  const payload = buildLaunchPayload(args, best, resolved);
 
   console.log(`Selected 1x ${args.gpu} (${filteredCount} matching container offerings): $${best.price_per_hour}/hr in ${best.region}`);
   console.log(`Region policy: ${selectionNote}`);
@@ -371,27 +490,9 @@ async function main() {
     return;
   }
 
-  console.log('\n[LAUNCHING] Submitting POST /v1/instances...');
-  const created = await apiFetch('/instances', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
+  const { op, resourceId, best: launchedBest } = await submitAndAwaitLaunch(args, best, resolved);
+  const instance = await waitForRunningInstance(resourceId);
 
-  if (created.warnings?.length) {
-    console.log('Warnings:', created.warnings.join('; '));
-  }
-
-  const operationId = created.operation_id;
-  if (!operationId) {
-    throw new Error(`Unexpected POST /instances response (missing operation_id): ${JSON.stringify(created)}`);
-  }
-
-  const { op, resourceId } = await pollOperation(operationId, created.resource_id);
-  if (!resourceId) {
-    throw new Error(`Operation ${operationId} succeeded without resource_id: ${JSON.stringify(op)}`);
-  }
-
-  const instance = await apiFetch(`/instances/${encodeURIComponent(resourceId)}?include=credentials`);
   const appUrl = instance.connection?.app_url || op.result?.app_url || '';
   const appUser = instance.connection?.app_user || op.result?.app_basic_auth_user || '';
   const appPassword = instance.connection?.app_password || '';
@@ -401,8 +502,8 @@ async function main() {
     id: instance.id,
     app_url: appUrl,
     gpu_type: instance.gpu_type || args.gpu,
-    region: instance.region || best.region,
-    price_per_hour: instance.price_per_hour ?? best.price_per_hour,
+    region: instance.region || launchedBest.region,
+    price_per_hour: instance.price_per_hour ?? launchedBest.price_per_hour,
     auto_terminate_at: autoTerminateAt,
   };
   fs.writeFileSync(ACTIVE_META_PATH, JSON.stringify(nonSecretMeta, null, 2) + '\n', { mode: 0o600 });

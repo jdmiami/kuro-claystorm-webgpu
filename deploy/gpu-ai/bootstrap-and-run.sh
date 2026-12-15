@@ -225,18 +225,22 @@ if [[ ! -f "$READY_FLAG" ]]; then
 
     NEED_NODE=1
     if command -v node >/dev/null 2>&1; then
-      NODE_MAJ="$(node -v | sed 's/^v//' | cut -d. -f1 || echo 0)"
-      if [[ "${NODE_MAJ:-0}" -ge 22 ]]; then
+      NODE_MAJ="$(node -v 2>/dev/null | sed 's/^v//' | cut -d. -f1 || echo 0)"
+      if [[ "$NODE_MAJ" =~ ^[0-9]+$ ]] && [[ "$NODE_MAJ" -ge 22 ]]; then
         NEED_NODE=0
       fi
     fi
     if [[ "$NEED_NODE" -eq 1 ]]; then
       echo "=== Installing Node 22 ==="
-      curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash -
+      if [[ -n "$SUDO" ]]; then
+        curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash -
+      else
+        curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+      fi
       $SUDO apt-get install -y --no-install-recommends nodejs
     fi
 
-    if apt-cache show libasound2t64 >/dev/null 2>&1; then
+    if apt-cache policy libasound2t64 2>/dev/null | grep -q 'Candidate: [0-9]'; then
       ALSA_PKG="libasound2t64"
     else
       ALSA_PKG="libasound2"
@@ -262,7 +266,7 @@ if [[ ! -f "$READY_FLAG" ]]; then
         "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb"; then
         $SUDO apt-get install -y --no-install-recommends /tmp/google-chrome-stable_current_amd64.deb || {
           $SUDO dpkg -i /tmp/google-chrome-stable_current_amd64.deb || true
-          $SUDO apt-get install -f -y --no-install-recommends
+          $SUDO apt-get install -f -y --no-install-recommends || true
         }
         rm -f /tmp/google-chrome-stable_current_amd64.deb
       fi

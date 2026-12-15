@@ -7,6 +7,8 @@
  */
 
 import { mat4, vec3 } from './math3d.js';
+import FastNoiseLite, { NoiseType, FractalType } from '../../vendor/FastNoiseLite/FastNoiseLite.js';
+import { optimizeGeometry } from '../../vendor/meshoptimizer/meshopt.js';
 
 export const STAGE_CONFIGS = {
   shrine: {
@@ -397,6 +399,34 @@ fn hash31(p: vec3<f32>) -> f32 {
   return fract((q.x + q.y) * q.z);
 }
 
+fn hash22m(p: vec2<f32>) -> vec2<f32> {
+  var q = fract(vec3<f32>(p.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.xx + q.yz) * q.zy);
+}
+
+fn voronoiEdge2D(p: vec2<f32>) -> vec2<f32> {
+  let i = floor(p);
+  let f = fract(p);
+  var f1 = 8.0;
+  var f2 = 8.0;
+  for (var y = -1; y <= 1; y = y + 1) {
+    for (var x = -1; x <= 1; x = x + 1) {
+      let g = vec2<f32>(f32(x), f32(y));
+      let o = hash22m(i + g);
+      let r = g + (0.16 + 0.68 * o) - f;
+      let d = dot(r, r);
+      if (d < f1) {
+        f2 = f1;
+        f1 = d;
+      } else if (d < f2) {
+        f2 = d;
+      }
+    }
+  }
+  return vec2<f32>(sqrt(f1), sqrt(f2) - sqrt(f1));
+}
+
 fn triNoise(p: vec3<f32>) -> f32 {
   let i = floor(p);
   let f = fract(p);
@@ -408,6 +438,10 @@ fn triNoise(p: vec3<f32>) -> f32 {
         mix(hash31(i + vec3<f32>(0.0, 1.0, 1.0)), hash31(i + vec3<f32>(1.0, 1.0, 1.0)), u.x), u.y),
     u.z
   );
+}
+
+fn fbmMesh(p: vec3<f32>) -> f32 {
+  return triNoise(p) * 0.55 + triNoise(p * 2.13 + 7.1) * 0.30 + triNoise(p * 4.41 - 3.7) * 0.15;
 }
 
 fn sampleShadowPCF(wp: vec3<f32>, N: vec3<f32>) -> f32 {
@@ -437,33 +471,48 @@ fn fs_mesh(in: VSOut) -> @location(0) vec4<f32> {
   let V = normalize(scene.eyePos_time.xyz - in.worldPos);
   var N = normalize(in.worldNrm);
   let matType = i32(round(draw.materialParams.x));
-  let grain = triNoise(in.worldPos * 6.5);
+  let grain = fbmMesh(in.worldPos * 2.2);
   let fine = triNoise(in.worldPos * 22.0);
   var albedo = draw.baseColor_rough.rgb;
   var rough = clamp(draw.baseColor_rough.w, 0.08, 0.96);
-  let metal = clamp(draw.emissive_metal.w, 0.0, 1.0);
+  var metal = clamp(draw.emissive_metal.w, 0.0, 1.0);
 
   if (matType == 0) {
-    // Sculpted ceramic/basalt stone slabs + wet veins
-    let ring = abs(length(in.worldPos.xz) - 4.4);
-    let tile = smoothstep(0.06, 0.01, abs(fract(in.worldPos.x * 0.45) - 0.5))
-             + smoothstep(0.06, 0.01, abs(fract(in.worldPos.z * 0.45) - 0.5));
-    albedo *= (0.86 + 0.24 * grain - clamp(tile, 0.0, 1.0) * 0.16);
-    if (in.worldPos.y > -0.02 && ring < 0.09) {
-      albedo = mix(albedo, vec3<f32>(0.85, 0.62, 0.26), 0.72);
-      rough = 0.28;
+    // Material Maker Procedural Basalt/Courtyard Slabs + Cellular Fracture Lines + Wet Micro-Puddles
+    let ringDist = length(in.worldPos.xz);
+    let ring = abs(ringDist - 4.4);
+    let slabVor = voronoiEdge2D(in.worldPos.xz * 0.95 + vec2<f32>(grain * 0.35, fine * 0.18));
+    let stoneSeam = smoothstep(0.055, 0.012, slabVor.y);
+    let tile = smoothstep(0.05, 0.01, abs(fract(in.worldPos.x * 0.45) - 0.5))
+             + smoothstep(0.05, 0.01, abs(fract(in.worldPos.z * 0.45) - 0.5));
+    let jointMask = clamp(max(stoneSeam * 0.72, clamp(tile, 0.0, 1.0) * 0.85), 0.0, 1.0);
+    albedo *= (0.86 + 0.28 * grain - jointMask * 0.24);
+    if (in.worldPos.y > -0.02 && ring < 0.11) {
+      let inlayInner = smoothstep(0.11, 0.04, ring);
+      albedo = mix(albedo, vec3<f32>(0.88, 0.65, 0.26), inlayInner * 0.78);
+      rough = mix(rough, 0.24, inlayInner);
+      metal = mix(metal, 0.55, inlayInner);
     }
-    let puddle = smoothstep(0.62, 0.76, grain) * draw.materialParams.y;
-    rough = mix(rough, 0.12, puddle);
-    N = normalize(N + vec3<f32>(fine - 0.5, 0.0, grain - 0.5) * 0.14);
+    let puddle = smoothstep(0.58, 0.75, grain) * draw.materialParams.y * smoothstep(0.02, 0.25, in.worldPos.y + 0.2);
+    albedo = mix(albedo, albedo * 0.78, puddle * 0.45);
+    rough = mix(rough, 0.09, puddle);
+    N = normalize(N + vec3<f32>((fine - 0.5) * 0.14 - jointMask * 0.09, 0.0, (grain - 0.5) * 0.14));
   } else if (matType == 1) {
-    // Weathered shrine cedar
-    let wood = sin(in.worldPos.y * 18.0 + grain * 6.0) * 0.5 + 0.5;
-    albedo *= (0.78 + 0.34 * wood);
+    // Weathered Shrine Cedar Woodgrain + Lacquer Base Wear & Bamboo Culm Nodes
+    let woodWarp = in.worldPos.y * 16.0 + grain * 7.5 + sin(in.worldPos.x * 8.0 + in.worldPos.z * 8.0) * 1.4;
+    let wood = sin(woodWarp) * 0.5 + 0.5;
+    let baseWear = smoothstep(1.1, 0.05, in.worldPos.y);
+    let nodeRing = smoothstep(0.06, 0.01, abs(fract(in.worldPos.y * 1.35) - 0.5)) * 0.28;
+    albedo *= (0.76 + 0.34 * wood - nodeRing);
+    albedo = mix(albedo, vec3<f32>(0.18, 0.15, 0.13), baseWear * 0.36);
+    rough = mix(rough, 0.84, baseWear * 0.4);
   } else if (matType == 2) {
-    // Brushed bronze / obsidian forge
-    let brush = sin(in.worldPos.y * 55.0 + fine * 4.0) * 0.06;
-    albedo *= (0.94 + brush);
+    // Anisotropic Brushed Bronze & Obsidian Forge Flutes
+    let brush = sin(in.worldPos.y * 58.0 + fine * 5.0) * 0.08;
+    let vor = voronoiEdge2D(vec2<f32>(in.worldPos.x + in.worldPos.z, in.worldPos.y * 1.2) * 1.9);
+    let edgeSheen = smoothstep(0.08, 0.01, vor.y);
+    albedo *= (0.93 + brush + edgeSheen * 0.12);
+    rough = clamp(rough - edgeSheen * 0.10, 0.10, 0.90);
   }
 
   let L = normalize(scene.sunDir_pad.xyz);
@@ -503,11 +552,14 @@ fn fs_mesh(in: VSOut) -> @location(0) vec4<f32> {
 
   var extraEmissive = draw.emissive_metal.rgb;
   if (matType == 2 && draw.emissive_metal.r > 0.01) {
-    // Dark obsidian-bronze forge monolith: concentrate glowing magma veins along vertical flutes & base!
+    // Crusted obsidian monolith cellular magma veins with blackbody heat falloff
     let baseHeat = smoothstep(3.2, -0.2, in.worldPos.y);
-    let vein = smoothstep(0.58, 0.82, triNoise(in.worldPos * vec3<f32>(2.4, 1.2, 2.4) + vec3<f32>(0.0, scene.eyePos_time.w * 0.2, 0.0)));
-    let seam = smoothstep(0.08, 0.0, abs(fract(in.worldPos.y * 0.65) - 0.5)) * 0.6;
-    extraEmissive = draw.emissive_metal.rgb * (baseHeat * 1.45 + vein * 1.25 + seam * 0.85);
+    let crustCrack = voronoiEdge2D(in.worldPos.xz * 1.45 + vec2<f32>(in.worldPos.y * 0.75, scene.eyePos_time.w * 0.06));
+    let vein = smoothstep(0.14, 0.015, crustCrack.y);
+    let hotCore = smoothstep(0.05, 0.0, crustCrack.y);
+    let seam = smoothstep(0.08, 0.0, abs(fract(in.worldPos.y * 0.65) - 0.5)) * 0.55;
+    let heatCol = mix(draw.emissive_metal.rgb, vec3<f32>(3.2, 1.65, 0.42), hotCore);
+    extraEmissive = heatCol * (baseHeat * 1.35 + vein * 1.55 + seam * 0.8);
   }
 
   let hemi = mix(scene.ambientColor_pad.rgb * 0.45, scene.ambientColor_pad.rgb * 1.15, N.y * 0.5 + 0.5);
@@ -521,12 +573,15 @@ fn fs_mesh(in: VSOut) -> @location(0) vec4<f32> {
 const POST_WGSL = /* wgsl */ `
 struct PostUniforms {
   screenInfo: vec4<f32>, // xy=invSize, z=time, w=impactPulse
-  flags: vec4<f32>,      // x=reducedMotion, y=exposure, z=absorbGlow, w=unused
+  flags: vec4<f32>,      // x=reducedMotion, y=exposure, z=stageId, w=efficiencyFlag
+  sunScreen: vec4<f32>,  // xy=sunUv, z=sunVis, w=aoStrength
+  sunTint: vec4<f32>,    // xyz=sunColor, w=bloomStrength
 };
 
 @group(0) @binding(0) var<uniform> post: PostUniforms;
 @group(0) @binding(1) var sceneTex: texture_2d<f32>;
 @group(0) @binding(2) var linearSamp: sampler;
+@group(0) @binding(3) var sceneDepthTex: texture_depth_2d;
 
 struct VSOut {
   @builtin(position) pos: vec4<f32>,
@@ -547,8 +602,20 @@ fn vs_post(@builtin(vertex_index) vid: u32) -> VSOut {
   return out;
 }
 
+fn linearizeDepth(d: f32) -> f32 {
+  return (0.15 * 160.0) / max(160.0 - d * 159.85, 1e-4);
+}
+
+fn softKneeBloom(c: vec3<f32>, thresh: f32) -> vec3<f32> {
+  let lum = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+  let knee = thresh * 0.45;
+  let rq = clamp(lum - thresh + knee, 0.0, knee * 2.0);
+  let soft = (rq * rq) / max(4.0 * knee, 1e-4);
+  let contrib = max(soft, lum - thresh) / max(lum, 1e-4);
+  return c * max(contrib, 0.0);
+}
+
 fn agxToneMap(colIn: vec3<f32>) -> vec3<f32> {
-  // Smooth filmic AgX-inspired punchy curve preserving warm clay hues
   let x = max(colIn, vec3<f32>(0.0));
   let a = 2.51;
   let b = 0.03;
@@ -561,25 +628,75 @@ fn agxToneMap(colIn: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fs_post(in: VSOut) -> @location(0) vec4<f32> {
   let uv = in.uv;
-  let px = post.screenInfo.xy * 2.2;
-  let base = textureSampleLevel(sceneTex, linearSamp, uv, 0.0).rgb;
+  let px = post.screenInfo.xy;
+  // Always read sceneDepthTex unconditionally so auto bind-group layout keeps binding 3 active
+  let texDim = vec2<i32>(textureDimensions(sceneDepthTex));
+  let centerCoord = clamp(vec2<i32>(uv * vec2<f32>(texDim)), vec2<i32>(0), texDim - vec2<i32>(1));
+  let rawDepth = textureLoad(sceneDepthTex, centerCoord, 0);
 
-  // Lightweight 5-tap highlight bloom (skipped in Full Efficiency mode for maximum FPS)
+  var base = textureSampleLevel(sceneTex, linearSamp, uv, 0.0).rgb;
   var bloom = vec3<f32>(0.0);
+  var shafts = vec3<f32>(0.0);
+
   if (post.flags.w < 0.5) {
-    let offs = array<vec2<f32>, 4>(
-      vec2<f32>(px.x, px.y),
-      vec2<f32>(-px.x, px.y),
-      vec2<f32>(px.x, -px.y),
-      vec2<f32>(-px.x, -px.y)
+    // 1. WickedEngine-inspired Horizon Screen-Space Ambient Occlusion (GTAO/SSAO)
+    if (rawDepth < 0.9992) {
+      let linZ = linearizeDepth(rawDepth);
+      let aoRadPx = clamp(24.0 / clamp(linZ * 0.18, 0.4, 2.5), 3.0, 11.0);
+      let hashJitter = fract(sin(dot(uv * 521.7, vec2<f32>(12.9898, 78.233))) * 43758.5453) * 6.2831;
+      var occ = 0.0;
+      for (var k = 0; k < 6; k = k + 1) {
+        let ang = hashJitter + f32(k) * 1.0471975;
+        let ring = (0.45 + 0.55 * (f32(k % 2) + 0.35)) * aoRadPx;
+        let off = vec2<i32>(i32(round(cos(ang) * ring)), i32(round(sin(ang) * ring)));
+        let tapCoord = clamp(centerCoord + off, vec2<i32>(0), texDim - vec2<i32>(1));
+        let tapZ = linearizeDepth(textureLoad(sceneDepthTex, tapCoord, 0));
+        let dz = linZ - tapZ;
+        let rangeW = smoothstep(0.95, 0.12, abs(dz));
+        occ += smoothstep(0.03, 0.38, dz) * rangeW;
+      }
+      let ao = clamp(1.0 - (occ / 6.0) * post.sunScreen.w, 0.50, 1.0);
+      base *= ao;
+    }
+
+    // 2. WickedEngine-inspired Volumetric Sun Light Shafts (God Rays)
+    if (post.sunScreen.z > 0.01) {
+      let stepDelta = (post.sunScreen.xy - uv) * 0.075;
+      var rayUv = uv;
+      var rayWeight = 1.0;
+      var shaftAccum = 0.0;
+      for (var s = 0; s < 8; s = s + 1) {
+        rayUv += stepDelta;
+        let sCoord = clamp(vec2<i32>(rayUv * vec2<f32>(texDim)), vec2<i32>(0), texDim - vec2<i32>(1));
+        let skyMask = f32(textureLoad(sceneDepthTex, sCoord, 0) > 0.9985);
+        shaftAccum += skyMask * rayWeight;
+        rayWeight *= 0.82;
+      }
+      shafts = post.sunTint.rgb * (shaftAccum / 8.0) * post.sunScreen.z * 0.16;
+    }
+
+    // 3. Dual-Ring Golden-Angle Soft-Knee HDR Bloom
+    let innerOffs = array<vec2<f32>, 4>(
+      vec2<f32>(px.x * 1.8, px.y * 1.8),
+      vec2<f32>(-px.x * 1.8, px.y * 1.8),
+      vec2<f32>(px.x * 1.8, -px.y * 1.8),
+      vec2<f32>(-px.x * 1.8, -px.y * 1.8)
+    );
+    let outerOffs = array<vec2<f32>, 4>(
+      vec2<f32>(px.x * 4.2, 0.0),
+      vec2<f32>(-px.x * 4.2, 0.0),
+      vec2<f32>(0.0, px.y * 4.2),
+      vec2<f32>(0.0, -px.y * 4.2)
     );
     for (var i = 0; i < 4; i = i + 1) {
-      let s = textureSampleLevel(sceneTex, linearSamp, clamp(uv + offs[i], vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
-      let lum = dot(s, vec3<f32>(0.2126, 0.7152, 0.0722));
-      bloom += s * max(lum - 0.85, 0.0);
+      let s0 = textureSampleLevel(sceneTex, linearSamp, clamp(uv + innerOffs[i], vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+      let s1 = textureSampleLevel(sceneTex, linearSamp, clamp(uv + outerOffs[i], vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+      bloom += softKneeBloom(s0, 0.78) * 0.65 + softKneeBloom(s1, 0.78) * 0.35;
     }
+    bloom *= (post.sunTint.w / 4.0);
   }
-  var col = (base + bloom * 0.09) * post.flags.y;
+
+  var col = (base + bloom + shafts) * post.flags.y;
 
   // Subtle warm studio stop-motion vignette + WCAG-safe impact edge pulse
   let d = length((uv - 0.5) * vec2<f32>(1.25, 1.0));
@@ -656,52 +773,95 @@ function buildCylinderGeometry(rTop, rBot, height, segs = 12, topY = 0) {
   return { vertices: new Float32Array(verts), indices: new Uint16Array(indices) };
 }
 
-function buildCragRockGeometry(baseR = 2.4, height = 5.4, segs = 9) {
+function buildCragRockGeometry(baseR = 2.4, height = 5.4, segs = 14) {
+  const fnl = new FastNoiseLite(1337);
+  fnl.SetNoiseType(NoiseType.OpenSimplex2S);
+  fnl.SetFractalType(FractalType.Ridged);
+  fnl.SetFractalOctaves(3);
+  fnl.SetFrequency(0.85);
+
   const verts = [];
   const indices = [];
-  const tiers = [
-    { y: -2.4, r: baseR * 1.15, j: 0.22 },
-    { y: -0.6, r: baseR * 0.92, j: 0.28 },
-    { y: 1.1, r: baseR * 0.66, j: 0.32 },
-    { y: 2.3, r: baseR * 0.36, j: 0.26 },
-    { y: 3.1, r: baseR * 0.14, j: 0.16 },
+  const tierDefs = [
+    { t: 0.0, y: -2.55, r: baseR * 1.18, j: 0.24 },
+    { t: 0.17, y: -1.35, r: baseR * 1.04, j: 0.30 },
+    { t: 0.34, y: -0.25, r: baseR * 0.88, j: 0.34 },
+    { t: 0.52, y: 0.90, r: baseR * 0.68, j: 0.36 },
+    { t: 0.70, y: 1.95, r: baseR * 0.44, j: 0.30 },
+    { t: 0.86, y: 2.80, r: baseR * 0.22, j: 0.22 },
+    { t: 1.0, y: 3.40, r: baseR * 0.09, j: 0.14 },
   ];
-  const rings = [];
-  for (let t = 0; t < tiers.length; t++) {
-    const tier = tiers[t];
-    const ring = [];
-    for (let i = 0; i <= segs; i++) {
-      const a = (i / segs) * Math.PI * 2;
-      const ridge = 1.0 + Math.sin(a * 3.0 + t * 1.7) * tier.j + Math.cos(a * 5.0 - t * 1.1) * (tier.j * 0.45);
-      const x = Math.cos(a) * tier.r * ridge + (t >= 3 ? 0.22 * (t - 2) : 0);
-      const z = Math.sin(a) * tier.r * ridge * 0.88;
-      const y = tier.y + Math.sin(a * 2.0 + t) * 0.18;
-      ring.push([x, y, z]);
-    }
-    rings.push(ring);
-  }
-  const apex = [0.42, 3.65, -0.12];
-  const pushTri = (a, b, c) => {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const nl = Math.hypot(nx, ny, nz) || 1;
-    nx /= nl; ny /= nl; nz /= nl;
-    const base = verts.length / 8;
-    verts.push(...a, nx, ny, nz, 0, 0, ...b, nx, ny, nz, 1, 0, ...c, nx, ny, nz, 0.5, 1);
-    indices.push(base, base + 1, base + 2);
-  };
-  for (let t = 0; t < rings.length - 1; t++) {
+  const hScale = height / 5.4;
+  const positions = [];
+  const ringStarts = [];
+
+  for (let ti = 0; ti < tierDefs.length; ti++) {
+    const tier = tierDefs[ti];
+    ringStarts.push(positions.length);
     for (let i = 0; i < segs; i++) {
-      const a = rings[t][i], b = rings[t][i + 1];
-      const c = rings[t + 1][i], d = rings[t + 1][i + 1];
-      pushTri(a, c, b);
-      pushTri(b, c, d);
+      const a = (i / segs) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const ridgeSample = fnl.GetNoise(ca * 1.85 + baseR * 0.3, tier.t * 2.4, sa * 1.85);
+      const detailSample = fnl.GetNoise(ca * 3.7, tier.t * 4.1 + 7.3, sa * 3.7);
+      const radial = 1.0 + ridgeSample * tier.j + detailSample * (tier.j * 0.35);
+      const lean = tier.t > 0.45 ? 0.38 * (tier.t - 0.45) : 0;
+      const x = ca * tier.r * radial + lean;
+      const z = sa * tier.r * radial * 0.88;
+      const y = tier.y * hScale + detailSample * 0.22;
+      positions.push([x, y, z]);
     }
   }
-  const topRing = rings[rings.length - 1];
+
+  const apexIdx = positions.length;
+  positions.push([0.44, 3.85 * hScale, -0.14]);
+  const bottomIdx = positions.length;
+  positions.push([0, -2.55 * hScale, 0]);
+
+  for (let ti = 0; ti < tierDefs.length - 1; ti++) {
+    const r0 = ringStarts[ti];
+    const r1 = ringStarts[ti + 1];
+    for (let i = 0; i < segs; i++) {
+      const ni = (i + 1) % segs;
+      const a = r0 + i;
+      const b = r0 + ni;
+      const c = r1 + i;
+      const d = r1 + ni;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const topRing = ringStarts[tierDefs.length - 1];
+  const botRing = ringStarts[0];
   for (let i = 0; i < segs; i++) {
-    pushTri(topRing[i], apex, topRing[i + 1]);
+    const ni = (i + 1) % segs;
+    indices.push(topRing + i, apexIdx, topRing + ni);
+    indices.push(bottomIdx, botRing + i, botRing + ni);
+  }
+
+  const normals = Array.from({ length: positions.length }, () => [0, 0, 0]);
+  for (let k = 0; k < indices.length; k += 3) {
+    const i0 = indices[k], i1 = indices[k + 1], i2 = indices[k + 2];
+    const p0 = positions[i0], p1 = positions[i1], p2 = positions[i2];
+    const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+    const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    normals[i0][0] += nx; normals[i0][1] += ny; normals[i0][2] += nz;
+    normals[i1][0] += nx; normals[i1][1] += ny; normals[i1][2] += nz;
+    normals[i2][0] += nx; normals[i2][1] += ny; normals[i2][2] += nz;
+  }
+
+  for (let i = 0; i < positions.length; i++) {
+    const p = positions[i];
+    const n = normals[i];
+    const nl = Math.hypot(n[0], n[1], n[2]) || 1;
+    verts.push(
+      p[0], p[1], p[2],
+      n[0] / nl, n[1] / nl, n[2] / nl,
+      (Math.atan2(p[2], p[0]) / (Math.PI * 2)) + 0.5,
+      Math.max(0, Math.min(1, (p[1] + 2.6) / 6.5))
+    );
   }
   return { vertices: new Float32Array(verts), indices: new Uint16Array(indices) };
 }
@@ -814,7 +974,7 @@ export function createArenaRenderer(gpu) {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const postUniformBuf = device.createBuffer({
-    size: 32,
+    size: 64,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
 
@@ -933,21 +1093,32 @@ export function createArenaRenderer(gpu) {
     entries: [{ binding: 0, resource: { buffer: sceneUniformBuf } }],
   });
 
+  let meshOptMeshes = 0;
+  let meshOptTris = 0;
+  let sumAcmrBefore = 0;
+  let sumAcmrAfter = 0;
+
   function uploadMesh(geo) {
+    const opt = optimizeGeometry(geo, 8);
+    meshOptMeshes += 1;
+    meshOptTris += opt.triangleCount;
+    sumAcmrBefore += opt.acmrBefore;
+    sumAcmrAfter += opt.acmrAfter;
+
     const vbo = device.createBuffer({
-      size: geo.vertices.byteLength,
+      size: opt.vertices.byteLength,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
-    device.queue.writeBuffer(vbo, 0, geo.vertices);
-    const paddedCount = geo.indices.length % 2 === 0 ? geo.indices.length : geo.indices.length + 1;
+    device.queue.writeBuffer(vbo, 0, opt.vertices);
+    const paddedCount = opt.indices.length % 2 === 0 ? opt.indices.length : opt.indices.length + 1;
     const paddedIdx = new Uint16Array(paddedCount);
-    paddedIdx.set(geo.indices);
+    paddedIdx.set(opt.indices);
     const ibo = device.createBuffer({
       size: paddedIdx.byteLength,
       usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
     });
     device.queue.writeBuffer(ibo, 0, paddedIdx);
-    return { vbo, ibo, count: geo.indices.length };
+    return { vbo, ibo, count: opt.indices.length };
   }
 
   const meshes = {
@@ -972,6 +1143,7 @@ export function createArenaRenderer(gpu) {
 
   let cachedShadowView = null;
   let cachedSceneColorView = null;
+  let cachedSceneDepthView = null;
   let envBg = null;
   let sceneBg = null;
   let postBg = null;
@@ -996,14 +1168,19 @@ export function createArenaRenderer(gpu) {
         ],
       });
     }
-    if (cachedSceneColorView !== gpu.targets.sceneColorView) {
+    if (
+      cachedSceneColorView !== gpu.targets.sceneColorView ||
+      cachedSceneDepthView !== gpu.targets.sceneDepthView
+    ) {
       cachedSceneColorView = gpu.targets.sceneColorView;
+      cachedSceneDepthView = gpu.targets.sceneDepthView;
       postBg = device.createBindGroup({
         layout: postPipe.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: { buffer: postUniformBuf } },
           { binding: 1, resource: cachedSceneColorView },
           { binding: 2, resource: linearSampler },
+          { binding: 3, resource: cachedSceneDepthView },
         ],
       });
     }
@@ -1018,7 +1195,7 @@ export function createArenaRenderer(gpu) {
   const envData = new Float32Array(68);
   const sceneData = new Float32Array(64);
   const drawBufferData = new Float32Array((maxDraws * drawStride) / 4);
-  const postData = new Float32Array(8);
+  const postData = new Float32Array(16);
 
   const drawItems = [];
 
@@ -1147,14 +1324,38 @@ export function createArenaRenderer(gpu) {
 
     device.queue.writeBuffer(drawUniformBuf, 0, drawBufferData, 0, (drawItems.length * drawStride) / 4);
 
+    const swx = eye[0] + sunDir[0] * 80.0;
+    const swy = eye[1] + sunDir[1] * 80.0;
+    const swz = eye[2] + sunDir[2] * 80.0;
+    const scx = viewProj[0] * swx + viewProj[4] * swy + viewProj[8] * swz + viewProj[12];
+    const scy = viewProj[1] * swx + viewProj[5] * swy + viewProj[9] * swz + viewProj[13];
+    const scw = viewProj[3] * swx + viewProj[7] * swy + viewProj[11] * swz + viewProj[15];
+    let sunU = 0.5;
+    let sunV = 0.18;
+    let sunVis = 0.0;
+    if (scw > 0.05) {
+      sunU = (scx / scw) * 0.5 + 0.5;
+      sunV = 0.5 - (scy / scw) * 0.5;
+      const sunDist = Math.hypot(sunU - 0.5, sunV - 0.5);
+      sunVis = Math.max(0, Math.min(1, 1.25 - sunDist * 0.85)) * (reducedMotion ? 0.35 : 0.95);
+    }
+
     postData[0] = 1.0 / gpu.width;
     postData[1] = 1.0 / gpu.height;
     postData[2] = time;
     postData[3] = impactPulse;
     postData[4] = reducedMotion ? 1.0 : 0.0;
     postData[5] = 1.08;
-    postData[6] = 0;
+    postData[6] = cfg.id;
     postData[7] = qualityLevel < 0 ? 1.0 : 0.0;
+    postData[8] = sunU;
+    postData[9] = sunV;
+    postData[10] = sunVis;
+    postData[11] = qualityLevel < 0 ? 0.0 : 0.65;
+    postData[12] = cfg.sunColor[0];
+    postData[13] = cfg.sunColor[1];
+    postData[14] = cfg.sunColor[2];
+    postData[15] = qualityLevel < 0 ? 0.0 : 0.40;
     device.queue.writeBuffer(postUniformBuf, 0, postData);
 
     const wind = [
@@ -1218,6 +1419,7 @@ export function createArenaRenderer(gpu) {
         { binding: 0, resource: { buffer: postUniformBuf } },
         { binding: 1, resource: gpu.targets.sceneColorView },
         { binding: 2, resource: linearSampler },
+        { binding: 3, resource: gpu.targets.sceneDepthView },
       ],
     });
     const pass = encoder.beginRenderPass({
@@ -1246,6 +1448,14 @@ export function createArenaRenderer(gpu) {
     getShadowSampler() { return shadowSampler; },
     getLinearSampler() { return linearSampler; },
     getDrawCount() { return drawItems.length + 1; },
+    getMeshOptStats() {
+      return {
+        meshes: meshOptMeshes,
+        triangles: meshOptTris,
+        avgAcmrBefore: Number((sumAcmrBefore / Math.max(meshOptMeshes, 1)).toFixed(3)),
+        avgAcmrAfter: Number((sumAcmrAfter / Math.max(meshOptMeshes, 1)).toFixed(3)),
+      };
+    },
     dispose() {
       envUniformBuf.destroy();
       sceneUniformBuf.destroy();

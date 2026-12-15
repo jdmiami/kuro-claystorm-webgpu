@@ -241,12 +241,45 @@ fn hash3(p: vec3<f32>) -> f32 {
   return fract((q.x + q.y) * q.z);
 }
 
+fn hash33(p: vec3<f32>) -> vec3<f32> {
+  var q = fract(p * vec3<f32>(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yxz + 33.33);
+  return fract((q.xxy + q.yxx) * q.zyx);
+}
+
+fn clayVoronoi3D(p: vec3<f32>) -> vec2<f32> {
+  let i = floor(p);
+  let f = fract(p);
+  var f1 = 8.0;
+  var f2 = 8.0;
+  for (var z = -1; z <= 1; z = z + 1) {
+    for (var y = -1; y <= 1; y = y + 1) {
+      for (var x = -1; x <= 1; x = x + 1) {
+        let g = vec3<f32>(f32(x), f32(y), f32(z));
+        let o = hash33(i + g);
+        let r = g + (0.18 + 0.64 * o) - f;
+        let d = dot(r, r);
+        if (d < f1) {
+          f2 = f1;
+          f1 = d;
+        } else if (d < f2) {
+          f2 = d;
+        }
+      }
+    }
+  }
+  let d1 = sqrt(f1);
+  let d2 = sqrt(f2);
+  return vec2<f32>(d1, d2 - d1);
+}
+
 fn clayThumbprint(wp: vec3<f32>) -> vec3<f32> {
-  // Subtle handcrafted stop-motion fingerprint ridges + plasticine micro-dimples!
-  let swirls = sin(wp.x * 46.0 + sin(wp.y * 38.0 + wp.z * 29.0) * 2.2) * 0.5;
-  let tool = sin((wp.y * 32.0 - wp.x * 19.0) + hash3(floor(wp * 14.0)) * 3.1) * 0.5;
-  let dimple = hash3(floor(wp * 28.0)) - 0.5;
-  return vec3<f32>(swirls * 0.06 + dimple * 0.04, tool * 0.06, (swirls - tool) * 0.05);
+  // Material Maker style domain-warped fingerprint whorls + carved sculptor tool facets
+  let warp = sin(wp.y * 16.0 + wp.z * 14.0) * 0.25;
+  let swirls = sin((wp.x + warp) * 48.0 + sin(wp.y * 36.0 - wp.z * 28.0) * 2.4) * 0.5;
+  let tool = sin((wp.y * 30.0 - wp.x * 21.0) + hash3(floor(wp * 12.0)) * 3.14) * 0.5;
+  let dimple = hash3(floor(wp * 26.0)) - 0.5;
+  return vec3<f32>(swirls * 0.075 + dimple * 0.045, tool * 0.07, (swirls - tool) * 0.058);
 }
 
 fn sampleShadow(wp: vec3<f32>, N: vec3<f32>) -> f32 {
@@ -299,8 +332,13 @@ fn fs_shade(in: VSOut) -> ShadeOut {
 
   let worldPos = (sh.invView * vec4<f32>(vC, 1.0)).xyz;
   let rotInv = mat3x3<f32>(sh.invView[0].xyz, sh.invView[1].xyz, sh.invView[2].xyz);
+  let dent = clamp(dC.z, 0.0, 1.0);
+  let isLoose = dC.w > 0.5;
+  let vor = clayVoronoi3D(worldPos * 9.5);
+  let crackMask = smoothstep(0.095, 0.014, vor.y) * smoothstep(0.10, 0.62, dent);
+
   var N = normalize(rotInv * nView);
-  N = normalize(N + clayThumbprint(worldPos));
+  N = normalize(N + clayThumbprint(worldPos) + vec3<f32>(0.0, -crackMask * 0.22, 0.0));
 
   let V = normalize(sh.eyePos_time.xyz - worldPos);
   let L = normalize(sh.sunDir_pad.xyz);
@@ -312,27 +350,28 @@ fn fs_shade(in: VSOut) -> ShadeOut {
   let colSample = textureSampleLevel(clayColorTex, linSamp, in.uv, 0.0);
   var albedo = colSample.rgb;
   let morphGlow = colSample.a;
-  let dent = clamp(dC.z, 0.0, 1.0);
-  let isLoose = dC.w > 0.5;
 
-  // Freshly dented or torn clay looks slightly darker & damper/glossier like raw inner modeling clay!
-  albedo = mix(albedo, albedo * vec3<f32>(0.76, 0.68, 0.64), dent * 0.48);
+  // Freshly dented or fractured clay darkens along Voronoi cracks + turns damper & glossier inside craters
+  albedo = mix(albedo, albedo * vec3<f32>(0.74, 0.65, 0.60), dent * 0.52);
+  albedo = mix(albedo, albedo * 0.32 + vec3<f32>(0.08, 0.025, 0.015), crackMask * 0.82);
 
-  // Stop-motion warm wax/plasticine wrap diffuse + controlled subsurface scattering (rich sculptural depth!)
+  // Stop-motion warm wax/plasticine wrap diffuse + controlled subsurface scattering
   let wrapDiff = clamp((NdotL + 0.34) / 1.34, 0.0, 1.0);
   let sss = pow(clamp(1.0 - NdotV, 0.0, 1.0), 2.3) * (0.28 + 0.72 * clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0));
-  let rough = mix(0.64, 0.28, dent * 0.65 + select(0.0, 0.15, isLoose));
-  let specPow = mix(16.0, 52.0, 1.0 - rough);
-  let spec = pow(max(dot(N, H), 0.0), specPow) * mix(0.12, 0.38, 1.0 - rough) * shadow;
+  let rough = mix(0.62, 0.20, clamp(dent * 0.72 + crackMask * 0.25 + select(0.0, 0.16, isLoose), 0.0, 1.0));
+  let specPow = mix(18.0, 64.0, 1.0 - rough);
+  let spec = pow(max(dot(N, H), 0.0), specPow) * mix(0.14, 0.48, 1.0 - rough) * shadow;
 
-  // Sculpted cavity AO from local depth curvature so arm/leg/butt creases read crisply
+  // Sculpted cavity AO from local depth curvature + procedural fracture seam occlusion
   let lap = abs((dR.x + dL.x + dU.x + dD.x) * 0.25 - zC);
-  let cavityAO = clamp(1.0 - lap * 2.1 - dent * 0.25, 0.42, 1.0);
+  let cavityAO = clamp(1.0 - lap * 2.2 - dent * 0.22 - crackMask * 0.36, 0.34, 1.0);
 
-  let hemi = mix(sh.ambient_invSize.rgb * 0.45, sh.ambient_invSize.rgb * 1.10 + vec3<f32>(0.09, 0.08, 0.07), N.y * 0.5 + 0.5);
+  let hemi = mix(sh.ambient_invSize.rgb * 0.45, sh.ambient_invSize.rgb * 1.12 + vec3<f32>(0.09, 0.08, 0.07), N.y * 0.5 + 0.5);
   var col = albedo * (sh.sunColor_pad.rgb * wrapDiff * (0.30 + 0.70 * shadow) + hemi) * cavityAO;
-  col += (albedo * vec3<f32>(1.08, 0.84, 0.70) + vec3<f32>(0.09, 0.05, 0.03)) * sss * 0.24;
+  col += (albedo * vec3<f32>(1.08, 0.84, 0.70) + vec3<f32>(0.09, 0.05, 0.03)) * sss * 0.26;
   col += sh.sunColor_pad.rgb * spec;
+  // Subtle kiln ground-lantern warm bounce along lower normal hemispheres
+  col += vec3<f32>(0.24, 0.11, 0.04) * clamp(-N.y * 0.5 + 0.5, 0.0, 1.0) * 0.18;
 
   // Warm kiln rim glow while holding a limb button to inflate/charge a clay morph attack!
   if (morphGlow > 0.05) {

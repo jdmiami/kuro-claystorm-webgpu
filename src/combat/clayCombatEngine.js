@@ -22,8 +22,9 @@ import {
   getArchetype,
   resolveMoveForLimb,
 } from './clayMoveset.js';
-import { evaluateClaySkeleton } from '../fighter/claySkeleton.js';
+import { evaluateClaySkeleton, triggerOzzHitFlinch } from '../fighter/claySkeleton.js';
 import { createClayAiController } from './clayAi.js';
+import { createRecastArenaNav } from './recastArenaNav.js';
 
 const FIXED_DT = 1 / 60;
 const STAGE_HALF_WIDTH = 6.9;
@@ -97,6 +98,7 @@ function createFighterState(slot, archetypeId) {
 export function createClayCombatEngine(events = {}) {
   const ai0 = createClayAiController('showcase');
   const ai1 = createClayAiController('adept');
+  const recastNav = createRecastArenaNav();
 
   let mode = 'showcase'; // 'showcase' | 'arcade' | 'versus' | 'training'
   let phase = 'showcase'; // 'showcase' | 'intro' | 'fight' | 'koSlowMo' | 'roundEnd' | 'matchEnd'
@@ -165,6 +167,7 @@ export function createClayCombatEngine(events = {}) {
     resetFighterForRound(fighters[1], 1, fighters[1].archetypeId);
     ai0.reset();
     ai1.reset();
+    recastNav.reset();
     events.onRoundReset?.({
       roundNumber,
       fighters,
@@ -331,6 +334,7 @@ export function createClayCombatEngine(events = {}) {
       defender.vel[0] = attacker.facing * move.knockback[0] * 0.45;
       attacker.hitstopFrames = Math.max(2, Math.floor(move.hitstop * 0.6));
       defender.hitstopFrames = attacker.hitstopFrames;
+      triggerOzzHitFlinch(defender, targetZone, attacker.facing, 0.55);
 
       if (defender.posture >= 100) {
         // GUARD CRUSH!
@@ -339,10 +343,10 @@ export function createClayCombatEngine(events = {}) {
         defender.hitstunFrames = 34;
         defender.animState = 'guardCrush';
         defender.animFrame = 0;
-        events.onGuardCrush?.({ defender: defender.id, pos: hitPos, targetZone });
+        events.onGuardCrush?.({ defender: defender.id, pos: hitPos, dir: [attacker.facing, 0.25, 0], targetZone });
         events.onCallout?.({ slot: attacker.id, text: 'CLAY CRUSH!', subtext: 'GUARD SHATTERED', kind: 'crush' });
       } else {
-        events.onBlock?.({ defender: defender.id, pos: hitPos });
+        events.onBlock?.({ defender: defender.id, pos: hitPos, dir: [attacker.facing, 0.1, 0], targetZone });
       }
       return;
     }
@@ -352,6 +356,7 @@ export function createClayCombatEngine(events = {}) {
     const limbLoss = Math.round(move.limbDamage * dmgScale);
     const coreLoss = Math.round(move.coreDamage * dmgScale);
     const prevIntact = limbObj.intact;
+    triggerOzzHitFlinch(defender, targetZone, attacker.facing, move.charged ? 1.35 : 0.85);
 
     // In showcase mode, allow dramatic limb loss & regrowth without killing fighters permanently!
     const minCore = mode === 'showcase' ? 28 : 0;
@@ -369,6 +374,7 @@ export function createClayCombatEngine(events = {}) {
 
     // Knock clay particles onto arena floor pool (can be vacuumed up later for patchwork regrowth!)
     looseClayPool = Math.min(400, looseClayPool + limbLoss * 0.75 + coreLoss * 0.45);
+    recastNav.recordClayDrop(hitPos[0], (limbLoss * 0.75 + coreLoss * 0.45) * 0.12);
 
     // Physical Clay Squash (huge on Sumo Butt Slam & Bowling-Ball Headbutt!)
     if (move.squash > 0.25) {
@@ -382,12 +388,14 @@ export function createClayCombatEngine(events = {}) {
       limbObj.intact = false;
       severedLimb = targetZone;
       looseClayPool = Math.min(400, looseClayPool + 45);
+      recastNav.recordClayDrop(hitPos[0], 6.5);
       computeLocomotion(defender);
       events.onLimbSever?.({
         victim: defender.id,
         attacker: attacker.id,
         limb: targetZone,
         pos: hitPos,
+        dirX: attacker.facing,
         attackerColor: attacker.clayRgb,
         victimColor: defender.clayRgb,
       });
@@ -709,7 +717,7 @@ export function createClayCombatEngine(events = {}) {
               const dDir = Math.abs(input.moveX) > 0.1 ? Math.sign(input.moveX) : f.facing;
               f.vel[0] = dDir * (f.locomotion === 'scoot' ? 5.6 : 9.4);
               f.dashFrames = 14;
-              events.onDash?.({ slot: f.id, pos: [...f.pos] });
+              events.onDash?.({ slot: f.id, pos: [...f.pos], dirX: dDir, color: f.clayRgb });
             } else if (Math.abs(input.moveX) > 0.12 && !input.crouch) {
               f.vel[0] = input.moveX * baseSpeed;
               f.animState = input.moveX * f.facing > 0 ? 'walkFwd' : 'walkBack';
@@ -824,7 +832,7 @@ export function createClayCombatEngine(events = {}) {
     }
   }
 
-  function step(rawDt, p1RawInput, p2RawInput) {
+  function step(rawDt, p1RawInput, p2RawInput, debrisEngine = null) {
     const dt = clamp(rawDt, 0.001, 0.05);
     if (slowMoTimer > 0) {
       slowMoTimer -= dt;
@@ -879,9 +887,11 @@ export function createClayCombatEngine(events = {}) {
       }
     }
 
+    recastNav.update(scaledDt, fighters[1], fighters[0], debrisEngine);
+
     // Gather inputs (AI for Showcase / Arcade / Training P2)
     const p1In = mode === 'showcase'
-      ? ai0.update(scaledDt, fighters[0], fighters[1], { isShowcase: true, looseClayPool })
+      ? ai0.update(scaledDt, fighters[0], fighters[1], { isShowcase: true, looseClayPool, nav: recastNav })
       : p1RawInput;
     const p2In = mode === 'versus'
       ? p2RawInput
@@ -889,6 +899,7 @@ export function createClayCombatEngine(events = {}) {
           isShowcase: mode === 'showcase',
           trainingStance: mode === 'training' ? trainingStance : null,
           looseClayPool,
+          nav: recastNav,
         });
 
     stepFighter(fighters[0], fighters[1], p1In, scaledDt);
@@ -928,9 +939,10 @@ export function createClayCombatEngine(events = {}) {
       f.limbs[opts.limb].mass = 0;
       f.limbs[opts.limb].intact = false;
       looseClayPool = Math.min(400, looseClayPool + 65);
+      recastNav.recordClayDrop(f.pos[0], 7.0);
       computeLocomotion(f);
       syncHpFromLimbs(f);
-      events.onLimbSever?.({ victim: f.id, attacker: opp.id, limb: opts.limb, pos: [...f.pos], attackerColor: opp.clayRgb, victimColor: f.clayRgb });
+      events.onLimbSever?.({ victim: f.id, attacker: opp.id, limb: opts.limb, pos: [...f.pos], dirX: opp.facing, attackerColor: opp.clayRgb, victimColor: f.clayRgb });
       return true;
     }
     if (action === 'absorb') {
@@ -959,6 +971,7 @@ export function createClayCombatEngine(events = {}) {
     step,
     forceAction,
     getBones() { return lastBones; },
+    getNavStats() { return recastNav.getStats(); },
     getState() {
       return {
         mode,

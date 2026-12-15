@@ -117,6 +117,9 @@ export function createClayAiController(difficulty = 'adept') {
         }
       }
 
+      const nav = modeInfo.nav;
+      const navSteer = nav ? nav.computeNavSteering(self, opponent, opponent.pos[0] - dir * 1.35) : null;
+
       // Defensive reaction to incoming opponent strike
       if (opponent.activeHitbox && dist < 2.35 && thinkTimer <= 0.05) {
         if (Math.random() < prof.parryRate) {
@@ -127,23 +130,42 @@ export function createClayAiController(difficulty = 'adept') {
         }
       }
 
+      // Emergency Recast corner escape when pinned against cliff ledge
+      if (navSteer && navSteer.cornerEscape && dist < 2.6 && Math.random() < 0.65) {
+        inp.moveX = navSteer.moveX;
+        if (navSteer.shouldDash && self.isGrounded) inp.dash = true;
+        if (navSteer.shouldJumpObstacle && self.isGrounded) inp.jump = true;
+        thinkTimer = 0.16;
+        return inp;
+      }
+
       // Check if AI lost a limb and floor clay is available to vacuum & regrow patchwork limbs!
       const lostLimbs = ['lArm', 'rArm', 'lLeg', 'rLeg'].filter((k) => !self.limbs[k].intact).length;
       if (
         lostLimbs >= prof.absorbThreshold &&
         (modeInfo.looseClayPool || 0) >= 18 &&
-        dist > 2.3 &&
-        Math.random() < 0.04
+        dist > 2.2
       ) {
-        activePlan = { kind: 'absorb', timer: 1.1 };
-        inp.crouch = true;
-        inp.guard = true;
-        return inp;
+        const cluster = nav ? nav.findNearestClayCluster(self.pos[0]) : null;
+        if (cluster && Math.abs(cluster.x - self.pos[0]) > 0.85 && dist > 2.75 && Math.random() < 0.45) {
+          inp.moveX = Math.sign(cluster.x - self.pos[0]);
+          if (navSteer && navSteer.shouldJumpObstacle && self.isGrounded) inp.jump = true;
+          return inp;
+        }
+        if (Math.random() < 0.06) {
+          activePlan = { kind: 'absorb', timer: 1.1 };
+          inp.crouch = true;
+          inp.guard = true;
+          return inp;
+        }
       }
 
-      // Approach or space
+      // Approach or space via Recast grid steering
       if (dist > 1.75) {
-        inp.moveX = dir;
+        inp.moveX = navSteer && navSteer.moveX !== 0 ? navSteer.moveX : dir;
+        if (navSteer && navSteer.shouldJumpObstacle && self.isGrounded && Math.random() < 0.35) {
+          inp.jump = true;
+        }
         if (dist > 3.2 && thinkTimer <= 0 && Math.random() < 0.28) {
           inp.dash = true;
           thinkTimer = 0.26;

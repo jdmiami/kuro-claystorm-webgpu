@@ -65,6 +65,78 @@ function solveTwoBone(root, target, l1, l2, bendHint) {
   return [mid, end];
 }
 
+function ozzLerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+function ozzLerp3(out, a, b, t) {
+  out[0] = a[0] + (b[0] - a[0]) * t;
+  out[1] = a[1] + (b[1] - a[1]) * t;
+  out[2] = a[2] + (b[2] - a[2]) * t;
+  return out;
+}
+
+function clampAnkleReach(hip, foot, maxLen = 0.80) {
+  const dx = foot[0] - hip[0];
+  const dy = foot[1] - hip[1];
+  const dz = foot[2] - hip[2];
+  const d = Math.hypot(dx, dy, dz);
+  if (d > maxLen && d > 1e-4) {
+    const s = maxLen / d;
+    foot[0] = hip[0] + dx * s;
+    foot[1] = Math.max(0.038, hip[1] + dy * s);
+    foot[2] = hip[2] + dz * s;
+    return true;
+  }
+  return false;
+}
+
+export function triggerOzzHitFlinch(fighter, zone = 'core', dirX = 1, strength = 1.0) {
+  if (!fighter) return;
+  if (!fighter._ozz) {
+    fighter._ozz = {
+      lastAnimState: fighter.animState || 'idle',
+      lastPose: null,
+      blendFromPose: null,
+      blendWeight: 1.0,
+      blendDuration: 0.14,
+      lastTime: 0,
+      smoothAimY: 0,
+      flinchTimer: 0,
+      flinchLean: 0,
+      flinchTwist: 0,
+      flinchHead: 0,
+      transitionsCount: 0,
+      footIkClamped: 0,
+    };
+  }
+  const ozz = fighter._ozz;
+  const relDir = (dirX >= 0 ? 1 : -1) * (fighter.facing >= 0 ? 1 : -1);
+  ozz.flinchTimer = 0.24;
+  const amp = clamp(strength, 0.25, 1.8);
+  const limbMod = zone === 'lLeg' || zone === 'rLeg' ? 0.55 : 1.0;
+  ozz.flinchLean = clamp(ozz.flinchLean - 0.36 * amp * limbMod, -0.75, 0.75);
+  const twistSign = zone === 'lArm' ? -1 : zone === 'rArm' ? 1 : relDir;
+  ozz.flinchTwist = clamp(ozz.flinchTwist + 0.48 * twistSign * amp, -0.85, 0.85);
+  ozz.flinchHead = clamp(ozz.flinchHead + (zone === 'head' ? -0.68 : -0.25) * amp, -0.9, 0.9);
+}
+
+export function getOzzDebugStats(fighters = []) {
+  let transitionsCount = 0;
+  let footIkClamped = 0;
+  let activeBlends = 0;
+  let flinchingCount = 0;
+  for (const f of fighters) {
+    const ozz = f && f._ozz;
+    if (!ozz) continue;
+    transitionsCount += ozz.transitionsCount || 0;
+    footIkClamped += ozz.footIkClamped || 0;
+    if (ozz.blendWeight < 0.99) activeBlends += 1;
+    if (ozz.flinchTimer > 0.01) flinchingCount += 1;
+  }
+  return { transitionsCount, footIkClamped, activeBlends, flinchingCount };
+}
+
 export function evaluateClaySkeleton(fighter, time) {
   const f = fighter.facing >= 0 ? 1 : -1;
   const px = fighter.pos[0];
@@ -75,6 +147,43 @@ export function evaluateClaySkeleton(fighter, time) {
   const prog = clamp(fighter.animProgress || 0, 0, 1);
   const aim = fighter.aimZone || 'mid'; // 'high' | 'mid' | 'low'
   const legsIntact = (limbs.lLeg.intact ? 1 : 0) + (limbs.rLeg.intact ? 1 : 0);
+
+  if (!fighter._ozz) {
+    fighter._ozz = {
+      lastAnimState: anim,
+      lastPose: null,
+      blendFromPose: null,
+      blendWeight: 1.0,
+      blendDuration: 0.14,
+      lastTime: time,
+      smoothAimY: 0,
+      flinchTimer: 0,
+      flinchLean: 0,
+      flinchTwist: 0,
+      flinchHead: 0,
+      transitionsCount: 0,
+      footIkClamped: 0,
+    };
+  }
+  const ozz = fighter._ozz;
+  let ozzDt = time - ozz.lastTime;
+  if (ozzDt < 0 || ozzDt > 0.25) ozzDt = 0.016;
+  ozz.lastTime = time;
+
+  const targetAimY = aim === 'high' ? 0.34 : aim === 'low' ? -0.44 : 0.0;
+  ozz.smoothAimY = ozzLerp(ozz.smoothAimY, targetAimY, Math.min(1.0, ozzDt * 15.0));
+
+  if (ozz.flinchTimer > 0) {
+    ozz.flinchTimer = Math.max(0, ozz.flinchTimer - ozzDt);
+    const decay = Math.exp(-ozzDt * 12.0);
+    ozz.flinchLean *= decay;
+    ozz.flinchTwist *= decay;
+    ozz.flinchHead *= decay;
+  } else {
+    ozz.flinchLean = 0;
+    ozz.flinchTwist = 0;
+    ozz.flinchHead = 0;
+  }
 
   // Stop-motion crisp 24fps-flavored micro bounce on idle/stride!
   const breath = Math.sin(time * 3.8 + fighter.id * 1.7) * 0.035;
@@ -114,8 +223,8 @@ export function evaluateClaySkeleton(fighter, time) {
     torsoLean = -0.55;
   }
 
-  // Aim vertical offset for deliberate High/Mid/Low limb sniping!
-  const aimY = aim === 'high' ? 0.34 : aim === 'low' ? -0.44 : 0.0;
+  // Smoothed ozz aim vertical offset for deliberate High/Mid/Low limb sniping
+  const aimY = ozz.smoothAimY;
 
   // Expressive martial guard silhouette (+X = forward, +Y = up, +Z = right side)
   let handL = [0.24, pelvisY + 0.44, -0.34];
@@ -246,6 +355,65 @@ export function evaluateClaySkeleton(fighter, time) {
     handR = [0.15, pelvisY + 0.92 - cheer, 0.34];
   }
 
+  // ozz-animation inertial cross-fading across animState changes + additive flinch response
+  if (anim !== ozz.lastAnimState) {
+    ozz.transitionsCount += 1;
+    if (ozz.lastPose) {
+      ozz.blendFromPose = {
+        pelvisY: ozz.lastPose.pelvisY,
+        pelvisX: ozz.lastPose.pelvisX,
+        torsoLean: ozz.lastPose.torsoLean,
+        torsoTwist: ozz.lastPose.torsoTwist,
+        headTilt: ozz.lastPose.headTilt,
+        buttPush: ozz.lastPose.buttPush,
+        handL: [...ozz.lastPose.handL],
+        handR: [...ozz.lastPose.handR],
+        footL: [...ozz.lastPose.footL],
+        footR: [...ozz.lastPose.footR],
+        headOff: [...ozz.lastPose.headOff],
+      };
+      ozz.blendWeight = 0.0;
+      ozz.blendDuration = (anim === 'hitstun' || anim === 'parrySuccess' || anim === 'guardCrush') ? 0.06 : 0.14;
+    }
+    ozz.lastAnimState = anim;
+  }
+
+  ozz.blendWeight = Math.min(1.0, ozz.blendWeight + ozzDt / Math.max(ozz.blendDuration, 0.02));
+  if (ozz.blendWeight < 0.999 && ozz.blendFromPose) {
+    const w = ozz.blendWeight * ozz.blendWeight * (3.0 - 2.0 * ozz.blendWeight);
+    const bp = ozz.blendFromPose;
+    pelvisY = ozzLerp(bp.pelvisY, pelvisY, w);
+    pelvisX = ozzLerp(bp.pelvisX, pelvisX, w);
+    torsoLean = ozzLerp(bp.torsoLean, torsoLean, w);
+    torsoTwist = ozzLerp(bp.torsoTwist, torsoTwist, w);
+    headTilt = ozzLerp(bp.headTilt, headTilt, w);
+    buttPush = ozzLerp(bp.buttPush, buttPush, w);
+    handL = ozzLerp3([...handL], bp.handL, handL, w);
+    handR = ozzLerp3([...handR], bp.handR, handR, w);
+    footL = ozzLerp3([...footL], bp.footL, footL, w);
+    footR = ozzLerp3([...footR], bp.footR, footR, w);
+    headOff = ozzLerp3([...headOff], bp.headOff, headOff, w);
+  }
+
+  ozz.lastPose = {
+    pelvisY,
+    pelvisX,
+    torsoLean,
+    torsoTwist,
+    headTilt,
+    buttPush,
+    handL: [...handL],
+    handR: [...handR],
+    footL: [...footL],
+    footR: [...footR],
+    headOff: [...headOff],
+  };
+
+  // Apply damped additive flinch impulses after pose snapshot
+  torsoLean += ozz.flinchLean;
+  torsoTwist += ozz.flinchTwist;
+  headTilt += ozz.flinchHead;
+
   // Hitstop micro-shudder
   const jitter = fighter.inHitstop ? (Math.sin(time * 95) * 0.045) : 0;
 
@@ -275,6 +443,22 @@ export function evaluateClaySkeleton(fighter, time) {
   const hipR = [pelvis[0], pelvis[1] - 0.05, pelvis[2] + 0.14];
   const footLW = toW(footL[0], footL[1], footL[2]);
   const footRW = toW(footR[0], footR[1], footR[2]);
+
+  // Grounded two-bone foot-IK pinning & leg hyper-extension clamping
+  const groundedIk = legsIntact > 0 && anim !== 'knockdown' && anim !== 'defeat' && anim !== 'launched' && py <= 0.06 && Math.abs(px) <= 7.15;
+  if (groundedIk) {
+    if (limbs.lLeg.intact && footLW[1] < 0.038) {
+      footLW[1] = 0.038;
+      ozz.footIkClamped += 1;
+    }
+    if (limbs.rLeg.intact && footRW[1] < 0.038) {
+      footRW[1] = 0.038;
+      ozz.footIkClamped += 1;
+    }
+    if (clampAnkleReach(hipL, footLW, 0.80)) ozz.footIkClamped += 1;
+    if (clampAnkleReach(hipR, footRW, 0.80)) ozz.footIkClamped += 1;
+  }
+
   const [kneeL, ankleL] = solveTwoBone(hipL, footLW, 0.42, 0.42, [0.75 * f, 0.25, -0.2]);
   const [kneeR, ankleR] = solveTwoBone(hipR, footRW, 0.42, 0.42, [0.75 * f, 0.25, 0.2]);
 

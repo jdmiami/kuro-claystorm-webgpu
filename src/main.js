@@ -14,6 +14,9 @@ import { createArenaRenderer } from './engine/arenaRenderer.js';
 import { createClayMpmEngine } from './physics/clayMpmEngine.js';
 import { createClayRenderer } from './physics/clayRenderer.js';
 import { createNedoWardrobeSystem } from './cloth/nedoWardrobe.js';
+import { createEffekseerVfxRenderer } from './vfx/effekseerVfxRenderer.js';
+import { createJoltDebrisEngine } from './physics/joltDebrisEngine.js';
+import { getOzzDebugStats } from './fighter/claySkeleton.js';
 import { createClayCombatEngine } from './combat/clayCombatEngine.js';
 import { CLAY_ARCHETYPES, LIMB_TO_ZONE_INDEX } from './combat/clayMoveset.js';
 import { createClaySoundEngine } from './audio/claySoundEngine.js';
@@ -80,6 +83,8 @@ async function boot() {
   let mpm = null;
   let clayRender = null;
   let nedo = null;
+  let vfx = null;
+  let debris = null;
   let combat = null;
   let input = null;
   let hud = null;
@@ -300,6 +305,8 @@ async function boot() {
   clayRender = createClayRenderer(gpu, mpm, arena);
   nedo = createNedoWardrobeSystem(gpu, arena);
   nedo.setWeave(selection.weave);
+  vfx = createEffekseerVfxRenderer(gpu);
+  debris = createJoltDebrisEngine(gpu, arena);
 
   input = createClayInputManager(() => hud.getTouchInputState());
   input.attach(window);
@@ -311,6 +318,8 @@ async function boot() {
       mpm.resetParticles(c0, c1, bones[0], bones[1]);
       nedo.resetGarmentPose(0, fighters[0].archetypeId, fighters[0].pos, fighters[0].facing);
       nedo.resetGarmentPose(1, fighters[1].archetypeId, fighters[1].pos, fighters[1].facing);
+      vfx.reset();
+      debris.reset();
     },
     onWhoosh({ weight }) {
       sound.playWhoosh(weight);
@@ -329,6 +338,19 @@ async function boot() {
       });
       // Stain opponent's TinyNeDO tunic/sash with clay splatter!
       nedo.addClaySplatterStain(info.defender, info.attackerColor, info.move.charged ? 0.85 : 0.45);
+      vfx.emitHit({
+        pos: info.pos,
+        dir: info.dir,
+        heavy: Boolean(info.move?.charged || info.isButtSlam),
+        color: info.attacker === 0 ? [2.8, 1.35, 0.45] : [0.85, 2.2, 3.2],
+      });
+      debris.spawnRubbleBurst({
+        pos: info.pos,
+        count: info.move?.charged ? 6 : 3,
+        color: info.defenderColor,
+        spread: info.move?.charged ? 1.35 : 0.95,
+        ownerSlot: info.defender,
+      });
       const hitWeight = info.move.charged ? 1.0 : 0.55;
       sound.playClayHit(hitWeight, info.isButtSlam);
       emitSfx('clayHit', [hitWeight, Boolean(info.isButtSlam)]);
@@ -357,10 +379,22 @@ async function boot() {
         squash: 0.25,
       });
       nedo.addClaySplatterStain(info.victim, info.victimColor, 0.85);
+      vfx.emitLimbSever({
+        pos: info.pos,
+        color: [info.victimColor[0] * 3.1, info.victimColor[1] * 2.6, info.victimColor[2] * 2.2],
+      });
+      debris.spawnSeveredLimb({
+        pos: info.pos,
+        dirX: info.dirX || (info.victim === 0 ? -1 : 1),
+        color: info.victimColor,
+        limb: info.limb,
+        ownerSlot: info.victim,
+      });
     },
-    onLimbRegrow() {
+    onLimbRegrow(info) {
       sound.playLimbRegrow();
       emitSfx('limbRegrow', []);
+      vfx.emitLimbRegrow({ pos: info?.pos || [0, 0.9, 0] });
     },
     onGroundSlam(info) {
       sound.playClayHit(1.0, true);
@@ -376,23 +410,33 @@ async function boot() {
         targetZone: -1,
         squash: 0.5,
       });
+      vfx.emitGroundSlam({ pos: info.pos, radius: 2.8 });
+      debris.spawnRubbleBurst({
+        pos: info.pos,
+        count: 7,
+        color: [0.64, 0.56, 0.48],
+        spread: 1.45,
+      });
     },
     onUltimate(info) {
       sound.playClayHit(1.0, true);
       emitSfx('clayHit', [1.0, true]);
       camera.triggerCinematic('ult', info.pos, 0.65);
       triggerEdgePulse(1.0);
+      vfx.emitUltimate({ pos: info.pos });
     },
     onParry(info) {
       sound.playParry();
       emitSfx('parry', []);
       camera.triggerCinematic('parry', info.pos, 0.5);
       camera.triggerShake(0.42);
+      vfx.emitParry({ pos: info.pos });
     },
-    onBlock() {
+    onBlock(info) {
       sound.playBlock();
       emitSfx('block', []);
       camera.triggerShake(0.18);
+      vfx.emitBlock({ pos: info?.pos || [0, 1.1, 0], dir: info?.dir || [1, 0, 0] });
     },
     onGuardCrush(info) {
       sound.playLimbSever();
@@ -407,6 +451,20 @@ async function boot() {
         targetZone: -1,
         squash: 0.35,
       });
+      vfx.emitGuardCrush({ pos: info.pos });
+      debris.spawnRubbleBurst({
+        pos: info.pos,
+        count: 6,
+        color: [0.78, 0.34, 0.24],
+        spread: 1.35,
+      });
+    },
+    onDash(info) {
+      vfx.emitDash({
+        pos: info.pos,
+        dirX: info.dirX || 1,
+        color: info.slot === 0 ? [2.6, 1.45, 0.55] : [0.95, 2.15, 3.1],
+      });
     },
     onKO(info) {
       sound.playKO();
@@ -414,6 +472,7 @@ async function boot() {
       camera.triggerCinematic('ko', info.pos, 1.45);
       camera.triggerShake(1.0);
       triggerEdgePulse(1.0);
+      vfx.emitUltimate({ pos: info.pos, color: [3.4, 1.25, 0.42] });
     },
     onRoundTransition({ text, subtext }) {
       if (screen === 'fight' || screen === 'training') {
@@ -783,6 +842,16 @@ async function boot() {
         frameCount,
         mpmParticleCount: mpm.getParticleCount(),
         nedo: nedoStats,
+        vfx: vfx.getStats(),
+        debris: debris.getStats(),
+        ozz: getOzzDebugStats(st.fighters),
+        nav: combat.getNavStats(),
+        meshopt: arena.getMeshOptStats(),
+        lighting: {
+          ssaoActive: !selection.efficiencyMode,
+          volumetricRaysActive: !selection.efficiencyMode,
+          hdrBloomActive: !selection.efficiencyMode,
+        },
         trainingStats: st.trainingStats,
         fighters: st.fighters.map((f) => ({
           id: f.id,
@@ -847,7 +916,7 @@ async function boot() {
     if (!paused) {
       simTime += rawDt;
       const [p1In, p2In] = input.sampleInputs();
-      stepOut = combat.step(rawDt, p1In, p2In);
+      stepOut = combat.step(rawDt, p1In, p2In, debris);
     }
 
     const st = combat.getState();
@@ -867,14 +936,27 @@ async function boot() {
     if (stepOut?.absorbInfo) {
       for (let i = 0; i < 2; i++) {
         mpm.setAbsorbState(i, stepOut.absorbInfo[i]);
+        if (!paused && stepOut.absorbInfo[i]?.active && frameCount % 3 === 0) {
+          const fp = stepOut.absorbInfo[i].pos;
+          vfx.emitAbsorbMotes({
+            fromPos: [fp[0] + (Math.random() - 0.5) * 1.4, 0.14, fp[2] || 0],
+            toPos: [fp[0], fp[1] + 0.9, fp[2] || 0],
+            color: i === 0 ? [2.6, 1.4, 0.5] : [0.85, 2.2, 3.1],
+          });
+        }
       }
     }
+
+    if (!paused) {
+      debris.step(rawDt * st.timeScale, st.fighters, { efficiencyMode: eff });
+    }
+    vfx.stepAndPrepare(paused ? 0 : rawDt * st.timeScale, envInfo, camera, st.fighters, { efficiencyMode: eff });
 
     clayRender.prepareFrame(camera, envInfo, simTime, eff);
 
     // Unified single-encoder WebGPU frame:
     //   Compute: MLS-MPM Clay + TinyNeDO v3 Cloth + Cloth Normals
-    //   Render:  Shadow Map -> Clay Splat & Bilateral Smooth -> Main HDR Scene (Arena + Clay + TinyNeDO Cloth) -> Filmic Post
+    //   Render:  Shadow Map -> Clay Splat & Bilateral Smooth -> Main HDR Scene (Arena + Debris + Clay + TinyNeDO Cloth + Effekseer VFX) -> WickedEngine Post
     const encoder = gpu.device.createCommandEncoder({ label: 'kuro_claystorm_frame' });
 
     if (!paused) {
@@ -882,7 +964,7 @@ async function boot() {
       nedo.stepAndPrepare(encoder, st.fighters, envInfo.wind, rawDt * st.timeScale, simTime, eff);
     }
 
-    // Pass 1: Shadow Depth Map (Arena + Blobby Clay Fighters + TinyNeDO Garments)
+    // Pass 1: Shadow Depth Map (Arena + Jolt Debris + Blobby Clay Fighters + TinyNeDO Garments)
     const shadowPass = encoder.beginRenderPass({
       label: 'shadow_pass',
       colorAttachments: [],
@@ -894,6 +976,7 @@ async function boot() {
       },
     });
     arena.encodeShadowPass(shadowPass);
+    debris.encodeShadowPass(shadowPass);
     clayRender.encodeShadowPass(shadowPass);
     nedo.encodeShadowPass(shadowPass);
     shadowPass.end();
@@ -901,7 +984,7 @@ async function boot() {
     // Pass 2: Clay Billboard Sphere Pre-Pass + Separable Bilateral Curvature-Flow Smoothing
     clayRender.encodeSplatAndSmooth(encoder, eff);
 
-    // Pass 3: Main HDR Scene Pass (Arena Sky/Ocean/Deck -> Blobby Metaball Clay writing frag_depth -> TinyNeDO Cloth depth-tested against Clay!)
+    // Pass 3: Main HDR Scene Pass (Arena Sky/Ocean/Deck -> Jolt Debris -> Blobby Metaball Clay -> TinyNeDO Cloth -> Effekseer HDR VFX)
     const scenePass = encoder.beginRenderPass({
       label: 'main_scene_pass',
       colorAttachments: [
@@ -920,8 +1003,10 @@ async function boot() {
       },
     });
     arena.encodeScenePass(scenePass);
+    debris.encodeScenePass(scenePass);
     clayRender.encodeShadeIntoScene(scenePass);
     nedo.encodeScenePass(scenePass);
+    vfx.encodeScenePass(scenePass);
     scenePass.end();
 
     // Pass 4: AgX Filmic Tone Mapping, Highlight Bloom & Studio Grain -> Swapchain

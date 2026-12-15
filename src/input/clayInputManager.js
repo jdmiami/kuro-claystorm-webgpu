@@ -70,10 +70,17 @@ function makePrevTracker() {
   };
 }
 
+const REMOTE_INPUT_TTL_MS = 500;
+
 export function createClayInputManager(getTouchPadState = () => null) {
   let mode = 'arcade';
   const keysDown = new Set();
   const prev = [makePrevTracker(), makePrevTracker()];
+  const remoteInputs = [null, null];
+  const remoteTap = [
+    { prevLeft: false, prevRight: false, lastLeft: 0, lastRight: 0, dashPending: false },
+    { prevLeft: false, prevRight: false, lastLeft: 0, lastRight: 0, dashPending: false },
+  ];
   let lastTapLeft = 0;
   let lastTapRight = 0;
   let doubleTapDashP1 = false;
@@ -104,6 +111,38 @@ export function createClayInputManager(getTouchPadState = () => null) {
 
   function onBlur() {
     keysDown.clear();
+  }
+
+  function clearRemoteInput(slot) {
+    if (slot !== 0 && slot !== 1) return;
+    remoteInputs[slot] = null;
+    remoteTap[slot].prevLeft = false;
+    remoteTap[slot].prevRight = false;
+    remoteTap[slot].dashPending = false;
+  }
+
+  function setRemoteInput(slot, state) {
+    if (slot !== 0 && slot !== 1) return;
+    if (!state || typeof state !== 'object') {
+      clearRemoteInput(slot);
+      return;
+    }
+    const now = performance.now();
+    const moveX = Number(state.moveX) || 0;
+    const left = Boolean(state.left || moveX < -0.25);
+    const right = Boolean(state.right || moveX > 0.25);
+    const tracker = remoteTap[slot];
+    if (left && !tracker.prevLeft) {
+      if (now - tracker.lastLeft < 240) tracker.dashPending = true;
+      tracker.lastLeft = now;
+    }
+    if (right && !tracker.prevRight) {
+      if (now - tracker.lastRight < 240) tracker.dashPending = true;
+      tracker.lastRight = now;
+    }
+    tracker.prevLeft = left;
+    tracker.prevRight = right;
+    remoteInputs[slot] = { state, ts: now };
   }
 
   function readSlotRaw(slot) {
@@ -175,6 +214,32 @@ export function createClayInputManager(getTouchPadState = () => null) {
       if (gp.buttons[7]?.pressed) raw.dash = true;       // RT
     }
 
+    // Remote cloud player input (applies to BOTH slot 0 and slot 1 regardless of mode, before edge detection)
+    const remote = remoteInputs[slot];
+    if (remote) {
+      if (performance.now() - remote.ts <= REMOTE_INPUT_TTL_MS) {
+        const s = remote.state;
+        const moveX = Number(s.moveX) || 0;
+        if (s.left || moveX < -0.25) raw.left = true;
+        if (s.right || moveX > 0.25) raw.right = true;
+        if (s.jump || s.up) raw.up = true;
+        if (s.crouch || s.down) raw.down = true;
+        if (s.aimUp || s.aimZone === 'high') raw.aimUp = true;
+        if (s.aimDown || s.aimZone === 'low') raw.aimDown = true;
+        if (s.guard) raw.guard = true;
+        if (s.dash || remoteTap[slot].dashPending) raw.dash = true;
+        if (s.burst) raw.burst = true;
+        if (s.limbs) {
+          for (const id of ATTACK_LIMBS) {
+            if (s.limbs[id]) raw.limbs[id] = true;
+          }
+        }
+        remoteTap[slot].dashPending = false;
+      } else {
+        clearRemoteInput(slot);
+      }
+    }
+
     const p = prev[slot];
     const limbsJustPressed = {};
     const limbsReleased = {};
@@ -224,9 +289,13 @@ export function createClayInputManager(getTouchPadState = () => null) {
     setMode(m) {
       mode = m;
     },
+    setRemoteInput,
+    clearRemoteInput,
     clearBuffers() {
       keysDown.clear();
       doubleTapDashP1 = false;
+      clearRemoteInput(0);
+      clearRemoteInput(1);
     },
     sampleInputs() {
       return [readSlotRaw(0), readSlotRaw(1)];

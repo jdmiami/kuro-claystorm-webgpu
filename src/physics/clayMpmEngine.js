@@ -498,6 +498,7 @@ export function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
     balanced: gpu.isFallback ? 2400 : 3600,
     high: gpu.isFallback ? 3200 : 5400,
     ultra: gpu.isFallback ? 4000 : 7600,
+    cloudUltra: gpu.isFallback ? 4096 : 16384,
   };
   let numParticles = presetCounts[qualityPreset] || presetCounts.balanced;
 

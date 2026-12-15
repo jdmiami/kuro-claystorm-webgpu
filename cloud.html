@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>KURO: CLAYSTORM — Cloud GPU Browser Arena</title>
+  <meta name="description" content="Stream KURO: CLAYSTORM 60FPS WebGPU MLS-MPM clay & NVIDIA TinyNeDO combat directly from GPU.ai with H.264 WebCodecs, zero-latency local Web Audio foley, and personal 6-limb controls.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="src/styles/cloud.css">
+</head>
+<body data-role="pending">
+  <!-- Subtle stop-motion tactile clay grain overlay (inline SVG data URI, zero external URLs) -->
+  <div class="clay-grain-overlay" aria-hidden="true"></div>
+
+  <!-- Compact Persistent Top HUD Bar -->
+  <header id="cloud-topbar" class="cloud-topbar">
+    <div class="topbar-left">
+      <div class="clay-pill brand-pill">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-title">KURO: CLAYSTORM · CLOUD GPU</span>
+      </div>
+
+      <div id="gpu-badge" class="clay-pill gpu-badge" aria-label="Cloud GPU Telemetry">
+        <span id="gpu-dot" class="status-dot" data-state="connecting" aria-hidden="true"></span>
+        <span id="gpu-model">Connecting…</span>
+        <span class="badge-sep" aria-hidden="true">·</span>
+        <span id="gpu-encoder">—</span>
+        <span class="badge-sep" aria-hidden="true">·</span>
+        <span id="gpu-fps">-- FPS</span>
+        <span class="badge-sep" aria-hidden="true">·</span>
+        <span id="gpu-ping">-- ms</span>
+      </div>
+
+      <div id="roster-bar" class="roster-bar" aria-label="Arena Roster">
+        <span id="roster-p1" class="clay-pill roster-pill" data-slot="0" data-occupied="false">P1: Open</span>
+        <span id="roster-p2" class="clay-pill roster-pill" data-slot="1" data-occupied="false">P2: Open</span>
+        <span id="roster-spec" class="clay-pill roster-pill roster-spec" data-slot="-1">Spec: 0</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button
+        id="btn-cloud-efficiency"
+        class="clay-icon-btn clay-eff-btn"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle Full Efficiency Mode (1.4K) vs Cloud Ultra (16K)"
+      >
+        <span>⚡ Full Efficiency</span>
+      </button>
+      <button
+        id="btn-cloud-stage"
+        class="clay-icon-btn"
+        type="button"
+        popovertarget="cloud-popover-stage"
+        aria-label="Select Arena Stage"
+      >
+        <span>Stage</span>
+      </button>
+      <button
+        id="btn-cloud-mute"
+        class="clay-icon-btn"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle Audio Mute"
+      >
+        <span>Sound On</span>
+      </button>
+      <button
+        id="btn-cloud-fullscreen"
+        class="clay-icon-btn"
+        type="button"
+        aria-pressed="false"
+        aria-label="Toggle Fullscreen Stream"
+      >
+        <span>Fullscreen</span>
+      </button>
+      <button id="btn-lobby-switch" class="clay-icon-btn clay-icon-accent" type="button">
+        <span>Lobby / Switch Slot</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Responsive Cloud GPU Arena -->
+  <main id="cloud-main" class="cloud-main">
+    <h1 class="visually-hidden">KURO: CLAYSTORM Cloud GPU Browser Arena</h1>
+
+    <!-- 16:9 Live Cloud Video Stream Stage -->
+    <section class="stream-stage clay-card" aria-label="Live Cloud GPU Video Stream">
+      <canvas
+        id="stream-canvas"
+        width="1280"
+        height="720"
+        tabindex="-1"
+        aria-label="Live GPU.ai 3D Cloud Stream"
+      ></canvas>
+
+      <div id="stream-hud-chip" class="clay-pill stream-hud-chip">
+        <span id="chip-role">Spectator Preview</span>
+        <span class="badge-sep" aria-hidden="true">·</span>
+        <span id="chip-decoder">WebCodecs Ready</span>
+        <span class="badge-sep" aria-hidden="true">·</span>
+        <span id="chip-particles">16.4K MPM</span>
+      </div>
+
+      <div id="stream-overlay" class="stream-overlay" role="status" aria-live="polite">
+        <div class="stream-spinner" aria-hidden="true"></div>
+        <strong id="stream-overlay-title">Connecting to GPU.ai Cloud Arena…</strong>
+        <span id="stream-overlay-sub">Preparing H.264 low-latency stream &amp; 16K MLS-MPM clay</span>
+      </div>
+    </section>
+
+    <!-- Synced Live Fighter Telemetry & Quick Cloud Controls Dock -->
+    <section id="cloud-match-dock" class="clay-card cloud-match-dock" aria-label="Cloud Match Controls and Telemetry">
+      <!-- Compact Synced Combat Telemetry Strip -->
+      <div class="cloud-telemetry-strip">
+        <div class="tele-fighter tele-p1">
+          <strong id="tele-p1-name">KAZE</strong>
+          <span id="tele-p1-loco" class="loco-tag">STRIDE</span>
+          <div class="clay-bar tele-hp-bar" aria-label="Player 1 Integrity">
+            <div id="tele-p1-hp-fill" class="hp-fill hp-fill-p1" style="width:100%"></div>
+          </div>
+          <span id="tele-p1-hp" class="hp-num">1000</span>
+          <div class="win-pips" aria-label="P1 Wins">
+            <span id="tele-p1-win1" class="win-pip"></span>
+            <span id="tele-p1-win2" class="win-pip"></span>
+          </div>
+        </div>
+
+        <div class="tele-center clay-pill">
+          <span id="tele-round" class="clock-round">SHOWCASE</span>
+          <span id="tele-timer" class="clock-time">99</span>
+          <span id="tele-floor" class="clock-fps">Floor Clay: 0</span>
+        </div>
+
+        <div class="tele-fighter tele-p2">
+          <div class="win-pips" aria-label="P2 Wins">
+            <span id="tele-p2-win1" class="win-pip"></span>
+            <span id="tele-p2-win2" class="win-pip"></span>
+          </div>
+          <span id="tele-p2-hp" class="hp-num">1000</span>
+          <div class="clay-bar tele-hp-bar hp-bar-rtl" aria-label="Player 2 Integrity">
+            <div id="tele-p2-hp-fill" class="hp-fill hp-fill-p2" style="width:100%"></div>
+          </div>
+          <span id="tele-p2-loco" class="loco-tag">STRIDE</span>
+          <strong id="tele-p2-name">KURO</strong>
+        </div>
+      </div>
+
+      <!-- Quick Cloud Match & Roster Dock -->
+      <div class="dock-controls-grid">
+        <div class="dock-group">
+          <span class="group-label">Match Mode</span>
+          <div class="dock-btn-row">
+            <button id="btn-cmd-versus" class="clay-btn clay-btn-primary dock-action-btn" type="button" data-cloud-mode="versus">2P Cloud Versus</button>
+            <button id="btn-cmd-arcade" class="clay-btn clay-btn-jade dock-action-btn" type="button" data-cloud-mode="arcade">1P Arcade</button>
+            <button id="btn-cmd-training" class="clay-btn dock-action-btn" type="button" data-cloud-mode="training">Sculpt Lab</button>
+            <button id="btn-cmd-rematch" class="clay-btn clay-btn-soft dock-action-btn" type="button" data-cloud-cmd="rematch">Rematch</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <span class="group-label">Fighter 1</span>
+          <div class="seg-clay" role="group" aria-label="Select Fighter 1">
+            <button class="seg-clay-btn" type="button" data-cloud-p1="kaze" aria-pressed="true">Kaze</button>
+            <button class="seg-clay-btn" type="button" data-cloud-p1="kuro" aria-pressed="false">Kuro</button>
+            <button class="seg-clay-btn" type="button" data-cloud-p1="shin" aria-pressed="false">Shin</button>
+            <button class="seg-clay-btn" type="button" data-cloud-p1="raijin" aria-pressed="false">Raijin</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <span class="group-label">Fighter 2</span>
+          <div class="seg-clay" role="group" aria-label="Select Fighter 2">
+            <button class="seg-clay-btn" type="button" data-cloud-p2="kaze" aria-pressed="false">Kaze</button>
+            <button class="seg-clay-btn" type="button" data-cloud-p2="kuro" aria-pressed="true">Kuro</button>
+            <button class="seg-clay-btn" type="button" data-cloud-p2="shin" aria-pressed="false">Shin</button>
+            <button class="seg-clay-btn" type="button" data-cloud-p2="raijin" aria-pressed="false">Raijin</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <span class="group-label">NeDO Weave</span>
+          <div class="seg-clay" role="group" aria-label="Select TinyNeDO Cloth Weave">
+            <button class="seg-clay-btn" type="button" data-cloud-weave="silk" aria-pressed="true">Silk</button>
+            <button class="seg-clay-btn" type="button" data-cloud-weave="linen" aria-pressed="false">Linen</button>
+            <button class="seg-clay-btn" type="button" data-cloud-weave="denim" aria-pressed="false">Denim</button>
+          </div>
+        </div>
+
+        <div class="dock-group">
+          <span class="group-label">GPU Clay Density</span>
+          <div class="seg-clay" role="group" aria-label="Switch Cloud Quality Preset">
+            <button id="btn-dock-ultra" class="seg-clay-btn" type="button" data-cloud-quality="cloudUltra" aria-pressed="true">🔥 Cloud Ultra (16K)</button>
+            <button id="btn-dock-efficient" class="seg-clay-btn" type="button" data-cloud-quality="efficient" aria-pressed="false">⚡ Full Efficiency (1.4K)</button>
+          </div>
+        </div>
+
+        <div class="dock-group dock-links">
+          <span class="group-label">Mode</span>
+          <div class="dock-btn-row">
+            <a class="clay-pill-btn" href="index.html?local=1">Local WebGPU</a>
+          </div>
+        </div>
+      </div>
+
+      <div id="spectator-banner" class="spectator-banner clay-pill" hidden>
+        <span>Spectating live stream. Claim Player 1 or Player 2 via <strong>Lobby / Switch Slot</strong> to fight!</span>
+      </div>
+    </section>
+
+    <!-- Personal Sculpted 6-Limb Claymorphism Pad (shown only for P1/P2; hidden when Spectator) -->
+    <section id="cloud-limb-pad" class="cloud-limb-pad clay-card" hidden aria-label="Personal 6-Limb Claymorphism Controls">
+      <div class="pad-left-col">
+        <div class="pad-owner-row">
+          <span id="cloud-pad-owner" class="clay-pill pad-owner-pill">P1 · KAZE</span>
+          <div class="clay-pill floor-clay-pill">
+            <span>Floor Clay</span>
+            <strong id="cloud-pad-floor">0</strong>
+          </div>
+        </div>
+
+        <div class="move-controls-row">
+          <div id="cloud-stick" class="clay-stick" role="application" aria-label="Movement Clay Joystick">
+            <div class="stick-hint">MOVE / JUMP</div>
+            <div id="cloud-stick-knob" class="clay-stick-knob" aria-hidden="true"></div>
+          </div>
+
+          <div class="move-dpad" role="group" aria-label="Movement Buttons">
+            <button id="pad-jump" class="clay-util-btn dpad-btn dpad-up" type="button" data-pad-move="jump">
+              <span class="l-key">W / ↑</span>
+              <span class="l-name">Jump</span>
+            </button>
+            <div class="dpad-mid-row">
+              <button id="pad-left" class="clay-util-btn dpad-btn" type="button" data-pad-move="left">
+                <span class="l-key">A / ←</span>
+                <span class="l-name">Left</span>
+              </button>
+              <button id="pad-crouch" class="clay-util-btn dpad-btn" type="button" data-pad-move="crouch">
+                <span class="l-key">S / ↓</span>
+                <span class="l-name">Duck</span>
+              </button>
+              <button id="pad-right" class="clay-util-btn dpad-btn" type="button" data-pad-move="right">
+                <span class="l-key">D / →</span>
+                <span class="l-name">Right</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p class="pad-kbd-hint">
+          Keyboard: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrows ·
+          <kbd>H</kbd><kbd>U</kbd><kbd>I</kbd><kbd>L</kbd><kbd>J</kbd><kbd>K</kbd> Limbs ·
+          <kbd>Space</kbd> Guard · <kbd>Shift</kbd> Dash · <kbd>S</kbd>+<kbd>Space</kbd> Absorb · <kbd>O</kbd> Nova
+        </p>
+      </div>
+
+      <div class="pad-right-cluster">
+        <div class="aim-strip clay-pill" role="group" aria-label="Target Limb Height">
+          <span class="aim-label">AIM</span>
+          <button id="cloud-aim-high" class="aim-btn" type="button" data-cloud-aim="high" aria-pressed="false">High (Head)</button>
+          <button id="cloud-aim-mid" class="aim-btn" type="button" data-cloud-aim="mid" aria-pressed="true">Mid (Arms)</button>
+          <button id="cloud-aim-low" class="aim-btn" type="button" data-cloud-aim="low" aria-pressed="false">Low (Legs)</button>
+        </div>
+
+        <div class="bodymap-grid">
+          <button id="cloud-btn-guard" class="clay-util-btn" type="button" data-cloud-action="guard">
+            <span class="l-key">SPC</span>
+            <span class="l-name">Guard</span>
+          </button>
+          <button id="cloud-btn-head" class="clay-limb-btn limb-head" type="button" data-cloud-limb="head">
+            <span class="l-key">H</span>
+            <span class="l-name">HEAD</span>
+            <span class="l-mass" id="cloud-mass-head">100%</span>
+          </button>
+          <button id="cloud-btn-dash" class="clay-util-btn" type="button" data-cloud-action="dash">
+            <span class="l-key">SHF</span>
+            <span class="l-name">Dash</span>
+          </button>
+
+          <button id="cloud-btn-lArm" class="clay-limb-btn limb-arm" type="button" data-cloud-limb="lArm">
+            <span class="l-key">U</span>
+            <span class="l-name">L-ARM</span>
+            <span class="l-mass" id="cloud-mass-lArm">100%</span>
+          </button>
+          <button id="cloud-btn-butt" class="clay-limb-btn limb-butt" type="button" data-cloud-limb="butt">
+            <span class="l-key">L</span>
+            <span class="l-name">BUTT</span>
+            <span class="l-mass" id="cloud-mass-butt">100%</span>
+          </button>
+          <button id="cloud-btn-rArm" class="clay-limb-btn limb-arm" type="button" data-cloud-limb="rArm">
+            <span class="l-key">I</span>
+            <span class="l-name">R-ARM</span>
+            <span class="l-mass" id="cloud-mass-rArm">100%</span>
+          </button>
+
+          <button id="cloud-btn-lLeg" class="clay-limb-btn limb-leg" type="button" data-cloud-limb="lLeg">
+            <span class="l-key">J</span>
+            <span class="l-name">L-LEG</span>
+            <span class="l-mass" id="cloud-mass-lLeg">100%</span>
+          </button>
+          <button id="cloud-btn-absorb" class="clay-util-btn clay-absorb-btn" type="button" data-cloud-action="absorb">
+            <span class="l-key">S+SPC</span>
+            <span class="l-name">Absorb Clay</span>
+          </button>
+          <button id="cloud-btn-rLeg" class="clay-limb-btn limb-leg" type="button" data-cloud-limb="rLeg">
+            <span class="l-key">K</span>
+            <span class="l-name">R-LEG</span>
+            <span class="l-mass" id="cloud-mass-rLeg">100%</span>
+          </button>
+        </div>
+
+        <button id="cloud-btn-burst" class="clay-burst-btn" type="button" data-cloud-action="burst" disabled>
+          <span>O · CLAYSTORM SPLAT NOVA</span>
+          <span id="cloud-burst-ki">35% KI</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native [popover] Arena Stage Selector -->
+  <div id="cloud-popover-stage" class="clay-popover" popover>
+    <div class="pop-header">Sculpted 3D Cloud Stage</div>
+    <div class="pop-list">
+      <button class="clay-stage-btn" type="button" data-cloud-stage="shrine" aria-pressed="true">
+        <strong>Storm-Lit Basalt Shrine</strong>
+        <span>3D Coastal Ocean · Golden Sunset · Torii</span>
+      </button>
+      <button class="clay-stage-btn" type="button" data-cloud-stage="courtyard" aria-pressed="false">
+        <strong>Moonlit Bamboo Courtyard</strong>
+        <span>Rain-Rippled Moat · Swaying Bamboo</span>
+      </button>
+      <button class="clay-stage-btn" type="button" data-cloud-stage="sanctum" aria-pressed="false">
+        <strong>Solar Forge Sanctum</strong>
+        <span>Volcanic Magma · Bronze Obelisks</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Friend Login Native <dialog> (NO role="dialog", NO aria-modal per Modern Web Guidance) -->
+  <dialog id="login-dialog" class="clay-dialog cloud-login-dialog" aria-labelledby="login-title">
+    <div class="login-header">
+      <div>
+        <div class="dialog-kicker">GPU.AI CLOUD ARENA LOBBY</div>
+        <h1 id="login-title" class="dialog-title">Enter Cloud Clay Arena</h1>
+      </div>
+      <button type="button" id="btn-close-login" class="clay-pill-btn">Spectate</button>
+    </div>
+    <p class="dialog-desc">Pick a nickname and slot to play 16K WebGPU MLS-MPM clay on the cloud GPU with local Web Audio foley.</p>
+
+    <form id="cloud-login-form" class="login-form">
+      <div class="form-field">
+        <label for="player-name" class="form-label">Fighter Nickname <span aria-hidden="true">*</span></label>
+        <span id="player-name-hint" class="field-hint">1–18 characters displayed on the live roster.</span>
+        <input
+          id="player-name"
+          name="name"
+          type="text"
+          class="clay-input"
+          required
+          minlength="1"
+          maxlength="18"
+          autocomplete="nickname"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="done"
+          aria-describedby="player-name-hint"
+          aria-invalid="false"
+          data-error="player-name-error"
+          autofocus
+        >
+        <div id="player-name-error" class="field-error">
+          <span role="img" aria-label="Error">❌</span> Please enter a nickname (1–18 characters).
+        </div>
+      </div>
+
+      <fieldset class="role-fieldset">
+        <legend>Choose Your Arena Role</legend>
+        <div class="role-options">
+          <div class="role-choice">
+            <input id="role-p1" name="role" type="radio" value="0" checked>
+            <label for="role-p1">
+              <span class="role-title">Player 1</span>
+              <span id="role-p1-meta" class="role-meta">Slot 1 · Open</span>
+            </label>
+          </div>
+          <div class="role-choice">
+            <input id="role-p2" name="role" type="radio" value="1">
+            <label for="role-p2">
+              <span class="role-title">Player 2</span>
+              <span id="role-p2-meta" class="role-meta">Slot 2 · Open</span>
+            </label>
+          </div>
+          <div class="role-choice">
+            <input id="role-spec" name="role" type="radio" value="-1">
+            <label for="role-spec">
+              <span class="role-title">Spectator</span>
+              <span id="role-spec-meta" class="role-meta">Watch 60 FPS stream</span>
+            </label>
+          </div>
+        </div>
+      </fieldset>
+
+      <div id="server-url-group" class="form-field">
+        <label for="server-url" class="form-label">Cloud GPU Server URL</label>
+        <span id="server-url-hint" class="field-hint">Enter your GPU.ai instance URL (auto-hidden when hosted directly on the streaming server).</span>
+        <input
+          id="server-url"
+          name="serverUrl"
+          type="url"
+          class="clay-input"
+          autocomplete="url"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          enterkeyhint="done"
+          aria-describedby="server-url-hint"
+          aria-invalid="false"
+          data-error="server-url-error"
+        >
+        <div id="server-url-error" class="field-error">
+          <span role="img" aria-label="Error">❌</span> Enter a valid GPU.ai or local server URL (including scheme).
+        </div>
+      </div>
+
+      <div class="login-actions">
+        <button type="submit" id="btn-join-cloud" class="clay-btn clay-btn-primary">Enter Cloud Arena</button>
+      </div>
+      <div id="login-status" class="login-status" role="status" aria-live="polite"></div>
+    </form>
+  </dialog>
+
+  <!-- Centralized polite live region for post-interaction validation announcements -->
+  <div id="a11y-announcer" class="visually-hidden" aria-live="polite"></div>
+
+  <script type="module" src="src/cloud/cloudClient.js"></script>
+</body>
+</html>

@@ -20,13 +20,34 @@ import { createClaySoundEngine } from './audio/claySoundEngine.js';
 import { createClayInputManager } from './input/clayInputManager.js';
 import { createClayHudController } from './ui/clayHudController.js';
 
+const VALID_QUALITIES = new Set(['efficient', 'balanced', 'high', 'ultra', 'cloudUltra']);
+const VALID_MODES = new Set(['arcade', 'versus', 'training']);
+const VALID_STAGES = new Set(['shrine', 'courtyard', 'sanctum']);
+const VALID_WEAVES = new Set(['silk', 'linen', 'denim']);
+const VALID_DIFFS = new Set(['novice', 'adept', 'master']);
+
 async function boot() {
   const canvas = document.getElementById('game-canvas');
   const sound = createClaySoundEngine();
 
-  const urlEff = new URLSearchParams(window.location.search).get('efficiency') === '1';
+  const urlParams = new URLSearchParams(window.location.search);
+  const cloudHost = urlParams.get('cloudHost') === '1';
+  const cleanHud = urlParams.get('cleanHud') === '1';
+  const rawUrlQuality = urlParams.get('quality');
+  const urlQuality = VALID_QUALITIES.has(rawUrlQuality) ? rawUrlQuality : null;
+  const urlEff = urlParams.get('efficiency') === '1' || urlQuality === 'efficient';
+
   let savedEff = false;
-  try { savedEff = localStorage.getItem('kuro_claystorm_efficiency') === '1'; } catch {}
+  if (!cloudHost && !urlQuality) {
+    try { savedEff = localStorage.getItem('kuro_claystorm_efficiency') === '1'; } catch {}
+  }
+
+  if (cloudHost) {
+    document.body.dataset.cloudHost = '1';
+  }
+  if (cleanHud) {
+    document.body.dataset.cleanHud = '1';
+  }
 
   const selection = {
     mode: 'arcade',
@@ -35,9 +56,9 @@ async function boot() {
     aiDifficulty: 'adept',
     stageId: 'shrine',
     weave: 'silk',
-    quality: 'balanced',
+    quality: urlQuality || (cloudHost ? 'cloudUltra' : 'balanced'),
     efficiencyMode: urlEff || savedEff,
-    prevQuality: 'high',
+    prevQuality: urlQuality && urlQuality !== 'efficient' ? urlQuality : (cloudHost ? 'cloudUltra' : 'high'),
     reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false,
   };
 
@@ -52,6 +73,7 @@ async function boot() {
   let fpsAccum = 0;
   let fpsFrames = 0;
   let lastRafMs = performance.now();
+  let lastHudEmitMs = 0;
 
   let gpu = null;
   let arena = null;
@@ -63,14 +85,43 @@ async function boot() {
   let hud = null;
   const camera = createCameraRig();
 
+  let hostWs = null;
+  let hostWsTimer = null;
+  let hostWsBackoff = 500;
+
+  function sendHostMsg(payload) {
+    if (!cloudHost || !hostWs || hostWs.readyState !== WebSocket.OPEN) return false;
+    try {
+      hostWs.send(JSON.stringify(payload));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function emitSfx(kind, args = []) {
+    if (!cloudHost) return;
+    sendHostMsg({ type: 'sfx', kind, args });
+  }
+
+  function closeOpenDialogs() {
+    for (const dlg of document.querySelectorAll('dialog[open]')) {
+      try { dlg.close(''); } catch {}
+    }
+  }
+
   function applyEfficiencyMode(enabled) {
     const next = Boolean(enabled);
     if (next && !selection.efficiencyMode && selection.quality !== 'efficient') {
       selection.prevQuality = selection.quality;
     }
     selection.efficiencyMode = next;
-    selection.quality = next ? 'efficient' : (selection.prevQuality || (gpu?.isFallback ? 'balanced' : 'high'));
-    try { localStorage.setItem('kuro_claystorm_efficiency', next ? '1' : '0'); } catch {}
+    selection.quality = next
+      ? 'efficient'
+      : (selection.prevQuality || (cloudHost ? 'cloudUltra' : (gpu?.isFallback ? 'balanced' : 'high')));
+    if (!cloudHost) {
+      try { localStorage.setItem('kuro_claystorm_efficiency', next ? '1' : '0'); } catch {}
+    }
     if (gpu) {
       gpu.setEfficiencyMode(next, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
     }
@@ -79,10 +130,39 @@ async function boot() {
       const bones = combat.getBones();
       const p1Col = CLAY_ARCHETYPES[st.fighters[0].archetypeId].clayRgb;
       const p2Col = CLAY_ARCHETYPES[st.fighters[1].archetypeId].clayRgb;
-      mpm.setQuality(selection.quality, bones[0], bones[1]);
-      mpm.resetParticles(p1Col, p2Col, bones[0], bones[1]);
+      if (mpm.setQuality(selection.quality, bones[0], bones[1])) {
+        mpm.resetParticles(p1Col, p2Col, bones[0], bones[1]);
+      }
     }
     hud?.syncSelection(selection);
+  }
+
+  function applyQualityPreset(preset) {
+    if (!VALID_QUALITIES.has(preset)) return false;
+    if (preset === 'efficient') {
+      applyEfficiencyMode(true);
+      return true;
+    }
+    selection.prevQuality = preset;
+    selection.quality = preset;
+    if (selection.efficiencyMode) {
+      selection.efficiencyMode = false;
+      if (!cloudHost) {
+        try { localStorage.setItem('kuro_claystorm_efficiency', '0'); } catch {}
+      }
+      gpu?.setEfficiencyMode(false, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+    }
+    hud?.syncSelection(selection);
+    if (mpm && combat) {
+      const st = combat.getState();
+      const bones = combat.getBones();
+      const p1Col = CLAY_ARCHETYPES[st.fighters[0].archetypeId].clayRgb;
+      const p2Col = CLAY_ARCHETYPES[st.fighters[1].archetypeId].clayRgb;
+      if (mpm.setQuality(preset, bones[0], bones[1])) {
+        mpm.resetParticles(p1Col, p2Col, bones[0], bones[1]);
+      }
+    }
+    return true;
   }
 
   const unlockAudioOnce = () => {
@@ -103,7 +183,10 @@ async function boot() {
   }
 
   hud = createClayHudController({
-    onUiEarcon(kind) { sound.playUiEarcon(kind); },
+    onUiEarcon(kind) {
+      sound.playUiEarcon(kind);
+      emitSfx('ui', [kind]);
+    },
     onEfficiencyToggle() {
       applyEfficiencyMode(!selection.efficiencyMode);
     },
@@ -146,6 +229,7 @@ async function boot() {
     onSelectStage(stageId) {
       selection.stageId = stageId;
       sound.setStage(stageId);
+      emitSfx('stage', [stageId]);
       hud.syncSelection(selection);
     },
     onWeaveChange(weaveId) {
@@ -154,26 +238,7 @@ async function boot() {
       hud.syncSelection(selection);
     },
     onQualityChange(preset) {
-      if (preset === 'efficient') {
-        applyEfficiencyMode(true);
-        return;
-      }
-      selection.prevQuality = preset;
-      selection.quality = preset;
-      if (selection.efficiencyMode) {
-        selection.efficiencyMode = false;
-        try { localStorage.setItem('kuro_claystorm_efficiency', '0'); } catch {}
-        gpu?.setEfficiencyMode(false, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
-      }
-      hud.syncSelection(selection);
-      if (mpm && combat) {
-        const st = combat.getState();
-        const bones = combat.getBones();
-        const p1Col = CLAY_ARCHETYPES[st.fighters[0].archetypeId].clayRgb;
-        const p2Col = CLAY_ARCHETYPES[st.fighters[1].archetypeId].clayRgb;
-        mpm.setQuality(preset, bones[0], bones[1]);
-        mpm.resetParticles(p1Col, p2Col, bones[0], bones[1]);
-      }
+      applyQualityPreset(preset);
     },
     onAudioChange({ master, muted }) {
       if (typeof master === 'number') sound.setVolumes({ master });
@@ -205,11 +270,26 @@ async function boot() {
     console.error('[KURO: CLAYSTORM WebGPU Init Failed]', err);
     hud.showFatalWebGpuError(err?.message || String(err));
     window.__GAME_DEBUG__ = { getState: () => ({ webgpuReady: false, error: String(err) }) };
+    window.__CLOUD_BRIDGE__ = {
+      setRemoteInput: () => {},
+      handleCommand: () => null,
+      getStatus: () => ({ webgpuReady: false, cloudHost, error: String(err) }),
+    };
     return;
   }
 
-  selection.prevQuality = gpu.isFallback ? 'balanced' : 'high';
-  selection.quality = selection.efficiencyMode ? 'efficient' : selection.prevQuality;
+  if (cloudHost) {
+    selection.prevQuality = urlQuality && urlQuality !== 'efficient' ? urlQuality : 'cloudUltra';
+    selection.quality = urlQuality || (selection.efficiencyMode ? 'efficient' : 'cloudUltra');
+  } else {
+    selection.prevQuality = urlQuality && urlQuality !== 'efficient'
+      ? urlQuality
+      : (gpu.isFallback ? 'balanced' : 'high');
+    selection.quality = urlQuality || (selection.efficiencyMode ? 'efficient' : selection.prevQuality);
+  }
+  if (selection.quality === 'efficient') {
+    selection.efficiencyMode = true;
+  }
   if (selection.efficiencyMode) {
     gpu.setEfficiencyMode(true, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
   }
@@ -234,6 +314,7 @@ async function boot() {
     },
     onWhoosh({ weight }) {
       sound.playWhoosh(weight);
+      emitSfx('whoosh', [weight]);
     },
     onHit(info) {
       // Blast real GPU MLS-MPM clay particles directly off the exact 3D impact spot + permanent denting!
@@ -248,7 +329,9 @@ async function boot() {
       });
       // Stain opponent's TinyNeDO tunic/sash with clay splatter!
       nedo.addClaySplatterStain(info.defender, info.attackerColor, info.move.charged ? 0.85 : 0.45);
-      sound.playClayHit(info.move.charged ? 1.0 : 0.55, info.isButtSlam);
+      const hitWeight = info.move.charged ? 1.0 : 0.55;
+      sound.playClayHit(hitWeight, info.isButtSlam);
+      emitSfx('clayHit', [hitWeight, Boolean(info.isButtSlam)]);
       camera.triggerShake(info.move.charged ? 0.72 : 0.34);
       if (info.isButtSlam) {
         camera.triggerCinematic('buttSlam', info.pos, 0.55);
@@ -259,6 +342,7 @@ async function boot() {
     },
     onLimbSever(info) {
       sound.playLimbSever();
+      emitSfx('limbSever', []);
       camera.triggerShake(0.88);
       camera.triggerCinematic('sever', info.pos, 0.55);
       triggerEdgePulse(0.9);
@@ -276,9 +360,11 @@ async function boot() {
     },
     onLimbRegrow() {
       sound.playLimbRegrow();
+      emitSfx('limbRegrow', []);
     },
     onGroundSlam(info) {
       sound.playClayHit(1.0, true);
+      emitSfx('clayHit', [1.0, true]);
       camera.triggerShake(0.75);
       // Seismic wave blasts loose floor clay chunks radially!
       mpm.triggerImpact({
@@ -293,20 +379,24 @@ async function boot() {
     },
     onUltimate(info) {
       sound.playClayHit(1.0, true);
+      emitSfx('clayHit', [1.0, true]);
       camera.triggerCinematic('ult', info.pos, 0.65);
       triggerEdgePulse(1.0);
     },
     onParry(info) {
       sound.playParry();
+      emitSfx('parry', []);
       camera.triggerCinematic('parry', info.pos, 0.5);
       camera.triggerShake(0.42);
     },
     onBlock() {
       sound.playBlock();
+      emitSfx('block', []);
       camera.triggerShake(0.18);
     },
     onGuardCrush(info) {
       sound.playLimbSever();
+      emitSfx('limbSever', []);
       camera.triggerShake(0.68);
       mpm.triggerImpact({
         pos: info.pos,
@@ -320,6 +410,7 @@ async function boot() {
     },
     onKO(info) {
       sound.playKO();
+      emitSfx('ko', []);
       camera.triggerCinematic('ko', info.pos, 1.45);
       camera.triggerShake(1.0);
       triggerEdgePulse(1.0);
@@ -342,19 +433,284 @@ async function boot() {
   });
 
   function startActiveMode(m) {
-    selection.mode = m;
+    const nextMode = VALID_MODES.has(m) ? m : 'arcade';
+    selection.mode = nextMode;
     paused = false;
-    screen = m === 'training' ? 'training' : 'fight';
-    input.setMode(m);
+    screen = nextMode === 'training' ? 'training' : 'fight';
+    input.setMode(nextMode);
     input.clearBuffers();
     hud.setScreen(screen);
     hud.syncSelection(selection);
     combat.startMatch({
-      mode: m,
+      mode: nextMode,
       p1Archetype: selection.p1Archetype,
       p2Archetype: selection.p2Archetype,
       aiDifficulty: selection.aiDifficulty,
     });
+  }
+
+  function getCloudStatus() {
+    const st = combat.getState();
+    return {
+      webgpuReady: true,
+      cloudHost,
+      paused,
+      screen,
+      mode: st.mode,
+      phase: st.phase,
+      stageId: selection.stageId,
+      weave: selection.weave,
+      quality: selection.quality,
+      efficiencyMode: selection.efficiencyMode,
+      fps: Math.round(fps),
+      frameCount,
+      mpmParticleCount: mpm.getParticleCount(),
+      isFallbackAdapter: gpu.isFallback,
+      adapterInfo: gpu.adapterInfo,
+      gpuErrorCount: gpu.gpuErrorCount,
+      roundNumber: st.roundNumber,
+      roundTimer: st.roundTimer,
+      looseClayPool: st.looseClayPool,
+      p1Wins: st.p1Wins,
+      p2Wins: st.p2Wins,
+      p1Archetype: selection.p1Archetype,
+      p2Archetype: selection.p2Archetype,
+      aiDifficulty: selection.aiDifficulty,
+      fighters: st.fighters.map((f) => ({
+        id: f.id,
+        archetypeId: f.archetypeId,
+        name: f.name,
+        hp: f.hp,
+        maxHp: f.maxHp,
+        ki: Math.round(f.ki),
+        posture: Math.round(f.posture),
+        locomotion: f.locomotion,
+        animState: f.animState,
+        isAbsorbing: Boolean(f.isAbsorbing),
+        chargingLimb: f.chargingLimb || null,
+        pos: [Number(f.pos[0].toFixed(2)), Number(f.pos[1].toFixed(2)), Number(f.pos[2].toFixed(2))],
+        limbs: Object.fromEntries(
+          Object.entries(f.limbs).map(([k, v]) => [
+            k,
+            {
+              mass: Math.round(v.mass),
+              intact: Boolean(v.intact),
+              morphScale: Number(v.morphScale.toFixed(2)),
+              patchworkCount: Math.round(v.patchworkCount),
+            },
+          ])
+        ),
+      })),
+    };
+  }
+
+  function handleCommand(cmd) {
+    if (!cmd || typeof cmd !== 'object') return null;
+    switch (cmd.action) {
+      case 'startMatch': {
+        closeOpenDialogs();
+        if (cmd.p1Archetype && CLAY_ARCHETYPES[cmd.p1Archetype]) {
+          selection.p1Archetype = cmd.p1Archetype;
+        }
+        if (cmd.p2Archetype && CLAY_ARCHETYPES[cmd.p2Archetype]) {
+          selection.p2Archetype = cmd.p2Archetype;
+        }
+        if (cmd.stageId && VALID_STAGES.has(cmd.stageId) && cmd.stageId !== selection.stageId) {
+          selection.stageId = cmd.stageId;
+          sound.setStage(cmd.stageId);
+          emitSfx('stage', [cmd.stageId]);
+        }
+        if (cmd.weave && VALID_WEAVES.has(cmd.weave)) {
+          selection.weave = cmd.weave;
+          nedo.setWeave(cmd.weave);
+        }
+        if (cmd.aiDifficulty && VALID_DIFFS.has(cmd.aiDifficulty)) {
+          selection.aiDifficulty = cmd.aiDifficulty;
+        }
+        if (cmd.trainingStance) {
+          combat.setTrainingStance(cmd.trainingStance);
+        }
+        const nextMode = VALID_MODES.has(cmd.mode)
+          ? cmd.mode
+          : (VALID_MODES.has(selection.mode) ? selection.mode : 'arcade');
+        startActiveMode(nextMode);
+        break;
+      }
+      case 'rematch': {
+        closeOpenDialogs();
+        const nextMode = VALID_MODES.has(selection.mode) ? selection.mode : 'arcade';
+        startActiveMode(nextMode);
+        break;
+      }
+      case 'returnTitle': {
+        closeOpenDialogs();
+        screen = 'title';
+        paused = false;
+        input.setMode('showcase');
+        input.clearBuffers();
+        hud.setScreen('title');
+        hud.syncSelection(selection);
+        combat.setShowcase(selection.p1Archetype, selection.p2Archetype);
+        break;
+      }
+      case 'returnSelect': {
+        closeOpenDialogs();
+        if (cmd.mode && VALID_MODES.has(cmd.mode)) selection.mode = cmd.mode;
+        screen = 'select';
+        paused = false;
+        input.setMode('showcase');
+        input.clearBuffers();
+        hud.setScreen('select');
+        hud.syncSelection(selection);
+        combat.setShowcase(selection.p1Archetype, selection.p2Archetype);
+        break;
+      }
+      case 'selectStage': {
+        const stageId = cmd.stageId ?? cmd.stage ?? cmd.value;
+        if (stageId && VALID_STAGES.has(stageId)) {
+          selection.stageId = stageId;
+          sound.setStage(stageId);
+          emitSfx('stage', [stageId]);
+          hud.syncSelection(selection);
+        }
+        break;
+      }
+      case 'selectP1': {
+        const archId = cmd.archetypeId ?? cmd.p1Archetype ?? cmd.archetype ?? cmd.value;
+        if (archId && CLAY_ARCHETYPES[archId]) {
+          selection.p1Archetype = archId;
+          hud.syncSelection(selection);
+          if (screen === 'title' || screen === 'select') {
+            combat.setShowcase(selection.p1Archetype, selection.p2Archetype);
+          }
+        }
+        break;
+      }
+      case 'selectP2': {
+        const archId = cmd.archetypeId ?? cmd.p2Archetype ?? cmd.archetype ?? cmd.value;
+        if (archId && CLAY_ARCHETYPES[archId]) {
+          selection.p2Archetype = archId;
+          hud.syncSelection(selection);
+          if (screen === 'title' || screen === 'select') {
+            combat.setShowcase(selection.p1Archetype, selection.p2Archetype);
+          }
+        }
+        break;
+      }
+      case 'setWeave': {
+        const w = cmd.weave ?? cmd.value;
+        if (w && VALID_WEAVES.has(w)) {
+          selection.weave = w;
+          nedo.setWeave(w);
+          hud.syncSelection(selection);
+        }
+        break;
+      }
+      case 'setQuality': {
+        const preset = cmd.quality ?? cmd.preset ?? cmd.value;
+        applyQualityPreset(preset);
+        break;
+      }
+      case 'setEfficiency': {
+        const next = typeof cmd.enabled === 'boolean'
+          ? cmd.enabled
+          : typeof cmd.efficiencyMode === 'boolean'
+            ? cmd.efficiencyMode
+            : typeof cmd.value === 'boolean'
+              ? cmd.value
+              : !selection.efficiencyMode;
+        applyEfficiencyMode(next);
+        break;
+      }
+      case 'setDifficulty': {
+        const diff = cmd.aiDifficulty ?? cmd.difficulty ?? cmd.value;
+        if (diff && VALID_DIFFS.has(diff)) {
+          selection.aiDifficulty = diff;
+          hud.syncSelection(selection);
+        }
+        break;
+      }
+      case 'pause': {
+        if (screen === 'fight' || screen === 'training') {
+          paused = true;
+          input.clearBuffers();
+          hud.openPause();
+        }
+        break;
+      }
+      case 'resume': {
+        paused = false;
+        input.clearBuffers();
+        closeOpenDialogs();
+        break;
+      }
+      default:
+        break;
+    }
+    const status = getCloudStatus();
+    if (cloudHost) {
+      sendHostMsg({ type: 'hud_state', state: status });
+    }
+    return status;
+  }
+
+  function scheduleHostReconnect() {
+    if (!cloudHost || hostWsTimer) return;
+    const delay = hostWsBackoff;
+    hostWsBackoff = Math.min(3000, Math.round(hostWsBackoff * 1.6));
+    hostWsTimer = setTimeout(() => {
+      hostWsTimer = null;
+      connectHostWs();
+    }, delay);
+  }
+
+  function connectHostWs() {
+    if (!cloudHost || typeof WebSocket === 'undefined') return;
+    if (hostWs && (hostWs.readyState === WebSocket.OPEN || hostWs.readyState === WebSocket.CONNECTING)) return;
+    clearTimeout(hostWsTimer);
+    hostWsTimer = null;
+
+    const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const hostWsUrl = `${wsProto}//${window.location.host}/host-ws`;
+
+    let ws;
+    try {
+      ws = new WebSocket(hostWsUrl);
+    } catch {
+      scheduleHostReconnect();
+      return;
+    }
+    hostWs = ws;
+
+    ws.addEventListener('open', () => {
+      if (hostWs !== ws) return;
+      hostWsBackoff = 500;
+      sendHostMsg({ type: 'host_ready', state: getCloudStatus() });
+    });
+
+    ws.addEventListener('message', (ev) => {
+      let msg = null;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'input') {
+        input.setRemoteInput(msg.slot, msg.state);
+      } else if (msg.type === 'cmd') {
+        handleCommand(msg);
+      } else if (msg.type === 'ping') {
+        sendHostMsg({ type: 'pong', ts: msg.ts });
+      }
+    });
+
+    const onDisconnect = () => {
+      if (hostWs === ws) hostWs = null;
+      scheduleHostReconnect();
+    };
+    ws.addEventListener('close', onDisconnect);
+    ws.addEventListener('error', onDisconnect);
   }
 
   // Escape toggles Pause dialog during active combat
@@ -365,12 +721,15 @@ async function boot() {
   });
 
   // Pause rendering when tab or canvas is offscreen (Modern Web Guidance efficient-background-processing)
+  // Never pause when cloudHost is active so headless GPU streaming keeps rendering continuously.
   document.addEventListener('visibilitychange', () => {
+    if (cloudHost) return;
     hiddenPaused = document.hidden;
     if (hiddenPaused) sound.suspend();
     else sound.resume();
   });
   canvas.addEventListener('contentvisibilityautostatechange', (ev) => {
+    if (cloudHost) return;
     hiddenPaused = Boolean(ev.skipped);
   });
 
@@ -384,6 +743,17 @@ async function boot() {
   hud.syncSelection(selection);
   combat.setShowcase(selection.p1Archetype, selection.p2Archetype);
 
+  // Expose Cloud GPU host bridge
+  window.__CLOUD_BRIDGE__ = {
+    setRemoteInput: (slot, state) => input.setRemoteInput(slot, state),
+    handleCommand,
+    getStatus: getCloudStatus,
+  };
+
+  if (cloudHost) {
+    connectHostWs();
+  }
+
   // Expose deterministic QA & Telemetry handle
   window.__GAME_DEBUG__ = {
     getState() {
@@ -391,6 +761,7 @@ async function boot() {
       const nedoStats = nedo.getStats();
       return {
         webgpuReady: true,
+        cloudHost,
         adapterInfo: gpu.adapterInfo,
         isFallbackAdapter: gpu.isFallback,
         gpuErrorCount: gpu.gpuErrorCount,
@@ -429,6 +800,7 @@ async function boot() {
     selectStage(id) {
       selection.stageId = id;
       sound.setStage(id);
+      emitSfx('stage', [id]);
       hud.syncSelection(selection);
     },
     setWeave(w) {
@@ -480,7 +852,7 @@ async function boot() {
     camera.update(rawDt, camMode, st.fighters[0].pos, st.fighters[1].pos, simTime);
 
     const eff = selection.efficiencyMode;
-    const qNum = eff ? -1 : selection.quality === 'ultra' ? 2 : selection.quality === 'high' ? 1 : 0;
+    const qNum = eff ? -1 : (selection.quality === 'ultra' || selection.quality === 'cloudUltra') ? 2 : selection.quality === 'high' ? 1 : 0;
     const envInfo = arena.prepareFrame(camera, selection.stageId, simTime, qNum, impactPulse, selection.reducedMotion);
 
     // Sync bone transforms & clay vacuum absorption targets into GPU MLS-MPM engine
@@ -554,6 +926,11 @@ async function boot() {
     frameCount += 1;
 
     hud.updateHud(st, { fps });
+
+    if (cloudHost && nowMs - lastHudEmitMs >= 100) {
+      lastHudEmitMs = nowMs;
+      sendHostMsg({ type: 'hud_state', state: getCloudStatus() });
+    }
   }
 
   requestAnimationFrame(tick);

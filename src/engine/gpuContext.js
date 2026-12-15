@@ -173,22 +173,43 @@ export async function createGpuContext(canvas) {
   }
 
   let efficiencyMode = false;
+  let resolutionOverride = null;
+
+  function configureSwapchain() {
+    context.configure({
+      device,
+      format: presentationFormat,
+      alphaMode: 'opaque',
+    });
+  }
 
   function resize(cssW, cssH, dpr = 1) {
     const capDpr = efficiencyMode ? Math.min(dpr, 0.72) : state.isFallback ? Math.min(dpr, 1.0) : Math.min(dpr, 1.75);
-    const pxW = Math.max(1, Math.floor(cssW * capDpr));
-    const pxH = Math.max(1, Math.floor(cssH * capDpr));
+    const pxW = resolutionOverride ? resolutionOverride.w : Math.max(1, Math.floor(cssW * capDpr));
+    const pxH = resolutionOverride ? resolutionOverride.h : Math.max(1, Math.floor(cssH * capDpr));
     if (canvas.width !== pxW || canvas.height !== pxH || !state.targets) {
       canvas.width = pxW;
       canvas.height = pxH;
-      state.dpr = capDpr;
-      context.configure({
-        device,
-        format: presentationFormat,
-        alphaMode: 'opaque',
-      });
+      state.dpr = resolutionOverride ? 1 : capDpr;
+      configureSwapchain();
       allocateTargets(pxW, pxH);
       return true;
+    }
+    return false;
+  }
+
+  function setResolutionOverride(w, h) {
+    const nextW = Number(w);
+    const nextH = Number(h);
+    if (nextW > 0 && nextH > 0) {
+      resolutionOverride = { w: Math.max(1, Math.floor(nextW)), h: Math.max(1, Math.floor(nextH)) };
+      canvas.width = 0;
+      return resize(resolutionOverride.w, resolutionOverride.h, 1);
+    }
+    resolutionOverride = null;
+    if (typeof window !== 'undefined') {
+      canvas.width = 0;
+      return resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
     }
     return false;
   }
@@ -198,10 +219,10 @@ export async function createGpuContext(canvas) {
     if (efficiencyMode === next) return false;
     efficiencyMode = next;
     state.shadowSize = efficiencyMode || state.isFallback ? 512 : 1024;
-    if (cssW && cssH) {
+    if ((cssW && cssH) || resolutionOverride) {
       // Force target reallocation at new DPR & shadow size
       canvas.width = 0;
-      resize(cssW, cssH, dpr);
+      resize(cssW || resolutionOverride.w, cssH || resolutionOverride.h, dpr);
     }
     return true;
   }
@@ -244,15 +265,22 @@ export async function createGpuContext(canvas) {
     ...state,
     get width() { return state.width; },
     get height() { return state.height; },
+    get shadowSize() { return state.shadowSize; },
     get targets() { return state.targets; },
     get efficiencyMode() { return efficiencyMode; },
     get gpuErrorCount() { return gpuErrors.length; },
     get gpuErrors() { return gpuErrors; },
     resize,
+    setResolutionOverride,
     setEfficiencyMode,
     readPostPixels,
     getCurrentTextureView() {
-      return context.getCurrentTexture().createView();
+      try {
+        return context.getCurrentTexture().createView();
+      } catch {
+        configureSwapchain();
+        return context.getCurrentTexture().createView();
+      }
     },
     dispose() {
       destroyTargets();

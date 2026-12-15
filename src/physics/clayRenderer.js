@@ -487,9 +487,9 @@ export function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
     mat4.invert(invView, view);
     mat4.invert(invProj, proj);
 
-    // Crisp sculpted stop-motion clay particle sizing (auto-compensates at 1400-particle Full Efficiency density!)
+    // Crisp sculpted stop-motion clay particle sizing (auto-compensates from 1400 Eco up to 16384 Cloud Ultra!)
     const count = mpmEngine.getParticleCount();
-    const baseRadius = count <= 1600 ? 0.088 : count <= 2600 ? 0.074 : count <= 4200 ? 0.065 : 0.058;
+    const baseRadius = count <= 1600 ? 0.088 : count <= 2600 ? 0.074 : count <= 4200 ? 0.065 : count <= 8500 ? 0.056 : 0.044;
 
     camData.set(view, 0);
     camData.set(proj, 16);

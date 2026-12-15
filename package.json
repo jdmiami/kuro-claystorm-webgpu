@@ -8,6 +8,9 @@
     "dev": "node deploy/gpu-ai/server.mjs",
     "start": "node deploy/gpu-ai/server.mjs",
     "build": "node scripts/bundle-artifact.mjs",
-    "gpuai:dry-run": "node deploy/gpu-ai/launch-gpuai.mjs"
+    "cloud:start": "CLOUD_STREAM=1 node deploy/gpu-ai/server.mjs",
+    "gpuai:dry-run": "node deploy/gpu-ai/launch-gpuai.mjs",
+    "gpuai:launch": "node deploy/gpu-ai/launch-gpuai.mjs --launch",
+    "gpuai:stop": "node deploy/gpu-ai/stop-gpuai.mjs"
   }
 }

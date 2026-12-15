@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1e1916">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>KURO: CLAYSTORM — WebGPU MLS-MPM Clay &amp; NVIDIA TinyNeDO 3D Fighter</title>
   <meta name="description" content="Stop-motion 3D WebGPU clay martial fighter powered by GPU MLS-MPM particle clay bodies, NVIDIA TinyNeDO v3 neural cloth garments, localized limb loss, and 6-limb anatomical controls.">
   <link rel="icon" href="data:,">
@@ -51,7 +55,18 @@
     inset -3px -3px 8px rgba(255, 246, 234, 0.10);
 
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --target-size: 24px;
   color-scheme: dark;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
 }
 
 *, *::before, *::after {
@@ -68,8 +83,18 @@ html, body {
   color: var(--clay-cream);
   font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  overflow-wrap: break-word;
   user-select: none;
   touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  :where(button, select, input:not([type="checkbox"], [type="radio"]), a.clay-icon-btn, a.clay-btn, a.clay-pill-btn) {
+    min-block-size: var(--target-size);
+    min-inline-size: var(--target-size);
+  }
 }
 
 #game-canvas {
@@ -78,6 +103,7 @@ html, body {
   width: 100dvw;
   height: 100dvh;
   display: block;
+  touch-action: none;
   z-index: 0;
 }
 
@@ -116,21 +142,22 @@ html, body {
  * ============================================================================ */
 .hud-topbar {
   position: fixed;
-  top: 10px;
-  left: 12px;
-  right: 12px;
+  top: max(10px, var(--safe-top));
+  left: max(12px, var(--safe-left));
+  right: max(12px, var(--safe-right));
   z-index: 20;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
   min-height: 54px;
-  max-height: 68px;
   pointer-events: none;
 }
 
 .hud-topbar > * {
   pointer-events: auto;
+  min-width: 0;
 }
 
 .brand-pill {
@@ -164,8 +191,10 @@ html, body {
 
 .topbar-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
+  max-width: 100%;
 }
 
 .clay-icon-btn,
@@ -210,7 +239,7 @@ html, body {
 }
 
 .clay-eff-btn {
-  min-block-size: 36px;
+  min-block-size: max(36px, var(--target-size));
   border: 1px solid rgba(230, 164, 60, 0.35);
 }
 
@@ -251,6 +280,7 @@ html, body {
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
+  min-width: 0;
   border-radius: 26px;
   background: linear-gradient(155deg, rgba(61, 49, 41, 0.92), rgba(40, 32, 27, 0.92));
   box-shadow: var(--clay-shadow-sm);
@@ -472,7 +502,7 @@ html, body {
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  padding: 76px 18px 24px;
+  padding: calc(76px + var(--safe-top)) max(16px, var(--safe-right)) max(22px, var(--safe-bottom)) max(16px, var(--safe-left));
   pointer-events: none;
 }
 
@@ -506,11 +536,12 @@ html, body {
 
 .hero-title {
   margin: 0;
-  font-size: clamp(2.1rem, 5vw, 3.6rem);
+  font-size: clamp(1.75rem, 1rem + 3.8vw, 3.6rem);
   font-weight: 900;
   letter-spacing: 0.09em;
+  text-wrap: balance;
   color: var(--clay-cream);
-  text-shadow: 0 6px 18px rgba(14, 9, 6, 0.72), 0 2px 0 rgba(219, 99, 68, 0.55);
+  text-shadow: 0 2px 6px rgba(14, 9, 6, 0.94), 0 6px 20px rgba(14, 9, 6, 0.82), 0 2px 0 rgba(219, 99, 68, 0.65);
 }
 
 .hero-sub {
@@ -518,6 +549,7 @@ html, body {
   max-width: 640px;
   font-size: 14px;
   line-height: 1.45;
+  text-wrap: pretty;
   color: var(--clay-cream);
   padding: 8px 18px;
   border-radius: 22px;
@@ -553,8 +585,10 @@ html, body {
   transition: transform 220ms var(--spring), box-shadow 150ms ease;
 }
 
-.clay-btn:hover {
-  transform: translateY(-4px) scale(1.03);
+@media (hover: hover) {
+  .clay-btn:hover {
+    transform: translateY(-4px) scale(1.03);
+  }
 }
 
 .clay-btn:active {
@@ -732,13 +766,14 @@ html, body {
  * ============================================================================ */
 .limb-pad {
   position: fixed;
-  left: 14px;
-  right: 14px;
-  bottom: 14px;
+  left: max(12px, var(--safe-left));
+  right: max(12px, var(--safe-right));
+  bottom: max(12px, var(--safe-bottom));
   z-index: 18;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  gap: 10px;
   pointer-events: none;
 }
 
@@ -1031,8 +1066,8 @@ html, body {
 }
 
 .clay-callout[hidden] { display: none; }
-.callout-p1 { left: 18px; }
-.callout-p2 { right: 18px; text-align: right; }
+.callout-p1 { left: max(18px, var(--safe-left)); }
+.callout-p2 { right: max(18px, var(--safe-right)); text-align: right; }
 
 .clay-callout[data-kind="sever"] { background: linear-gradient(155deg, #e05248, #9c251f); }
 .clay-callout[data-kind="regrow"] { background: linear-gradient(155deg, #45b89e, #247260); }
@@ -1050,6 +1085,7 @@ html, body {
   z-index: 19;
   pointer-events: none;
   text-align: center;
+  max-width: calc(100dvw - 32px - var(--safe-left) - var(--safe-right));
   padding: 16px 34px;
   border-radius: 36px;
   background: linear-gradient(155deg, rgba(64, 51, 43, 0.92), rgba(38, 30, 26, 0.92));
@@ -1057,7 +1093,7 @@ html, body {
 }
 
 .center-banner[hidden] { display: none; }
-.banner-main { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 900; letter-spacing: 0.1em; color: var(--clay-cream); }
+.banner-main { font-size: clamp(1.85rem, 4.5vw, 3.2rem); font-weight: 900; letter-spacing: 0.1em; color: var(--clay-cream); text-wrap: balance; }
 .banner-sub { font-size: 13px; font-weight: 800; letter-spacing: 0.12em; color: var(--clay-ochre); margin-top: 4px; }
 
 /* ============================================================================
@@ -1071,7 +1107,11 @@ html, body {
   background: linear-gradient(155deg, #42352d, #2c231e);
   color: var(--clay-cream);
   box-shadow: var(--clay-shadow);
-  min-width: 268px;
+  min-width: min(268px, calc(100dvw - 24px - var(--safe-left) - var(--safe-right)));
+  max-width: calc(100dvw - 20px - var(--safe-left) - var(--safe-right));
+  max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   inset: auto;
 }
 
@@ -1130,9 +1170,10 @@ html, body {
 
 .setting-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
   font-size: 12px;
 }
 
@@ -1159,15 +1200,18 @@ dialog::backdrop {
   border: 1px solid rgba(255, 244, 228, 0.14);
   border-radius: 34px;
   padding: 24px 26px;
-  max-width: 440px;
-  width: calc(100vw - 32px);
+  max-width: min(440px, calc(100dvw - 24px - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: calc(100dvw - 28px);
   background: linear-gradient(155deg, #43362e, #2b221d);
   color: var(--clay-cream);
   box-shadow: var(--clay-shadow);
 }
 
 .clay-dialog-wide {
-  max-width: 720px;
+  max-width: min(720px, calc(100dvw - 24px - var(--safe-left) - var(--safe-right)));
 }
 
 .clay-dialog[open] {
@@ -1187,12 +1231,14 @@ dialog::backdrop {
   margin: 0;
   font-size: 24px;
   font-weight: 900;
+  text-wrap: balance;
 }
 
 .dialog-desc {
   margin: 0;
   font-size: 14px;
   color: var(--clay-muted);
+  text-wrap: pretty;
 }
 
 .dialog-actions {
@@ -1224,6 +1270,7 @@ dialog::backdrop {
 .codex-block h2 {
   margin: 0 0 8px;
   font-size: 14px;
+  text-wrap: balance;
   color: var(--clay-ochre);
 }
 
@@ -1235,6 +1282,10 @@ dialog::backdrop {
   gap: 6px;
   font-size: 12px;
   line-height: 1.4;
+}
+
+.codex-block li {
+  text-wrap: pretty;
 }
 
 kbd {
@@ -1254,14 +1305,14 @@ kbd {
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 40;
-  padding: 28px;
-  max-width: 480px;
+  padding: 24px;
+  max-width: min(480px, calc(100dvw - 24px - var(--safe-left) - var(--safe-right)));
   text-align: center;
 }
 
 .clay-muted { color: var(--clay-muted); font-size: 13px; }
 
-/* Responsive mobile / narrow viewport adaptation */
+/* Tablet / medium viewport adaptation */
 @media (max-width: 820px) {
   .mode-dock,
   .warrior-grid,
@@ -1272,6 +1323,583 @@ kbd {
     grid-template-columns: repeat(3, 72px);
   }
   .brand-pill .tech-badge { display: none; }
+}
+
+/* iPhone 14 Pro Max Portrait (430x932) & mobile portrait handsets */
+@media (max-width: 600px) {
+  .hud-topbar {
+    gap: 6px;
+  }
+
+  .brand-pill {
+    padding: 6px 12px;
+    font-size: 12px;
+    min-height: 44px;
+  }
+
+  body:is([data-screen="fight"], [data-screen="training"]) .brand-pill {
+    display: none;
+  }
+
+  .combat-hud {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+    gap: 5px;
+    order: 1;
+  }
+
+  .fighter-hud {
+    padding: 5px 8px;
+    gap: 5px;
+    border-radius: 18px;
+    min-width: 0;
+  }
+
+  .doll-wrap {
+    width: 28px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .clay-doll {
+    width: 24px;
+    height: 32px;
+  }
+
+  .meter-row-top {
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .loco-tag[data-loco="stride"] {
+    display: none;
+  }
+
+  .win-pips {
+    gap: 2px;
+  }
+
+  .win-pip {
+    width: 8px;
+    height: 8px;
+  }
+
+  .hp-num {
+    font-size: 11px;
+  }
+
+  .clock-pod {
+    min-width: 50px;
+    padding: 4px 8px;
+  }
+
+  .clock-time {
+    font-size: 16px;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    flex: 1 1 100%;
+    order: 2;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .topbar-actions .clay-icon-btn {
+    width: 100%;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 6px;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .title-overlay {
+    padding-top: calc(156px + var(--safe-top));
+    padding-bottom: max(16px, var(--safe-bottom));
+  }
+
+  .title-hero,
+  .select-panel {
+    max-height: calc(100dvh - 174px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .title-hero {
+    gap: 9px;
+  }
+
+  .showcase-pill {
+    font-size: 11px;
+    padding: 6px 12px;
+    gap: 5px;
+  }
+
+  .hero-sub {
+    font-size: 12.5px;
+    padding: 7px 14px;
+  }
+
+  .mode-dock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .clay-btn {
+    padding: 10px 10px;
+    min-height: 48px;
+    border-radius: 22px;
+  }
+
+  .btn-main {
+    font-size: 14px;
+  }
+
+  .select-panel {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .select-header {
+    gap: 8px;
+  }
+
+  .select-heading {
+    font-size: 17px;
+  }
+
+  .warrior-grid {
+    gap: 8px;
+  }
+
+  .clay-warrior-card {
+    padding: 10px 8px;
+    border-radius: 20px;
+  }
+
+  .clay-swatch {
+    width: 30px;
+    height: 30px;
+  }
+
+  .select-footer-row {
+    gap: 8px;
+  }
+
+  .control-group {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .seg-clay {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .seg-clay-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 10px;
+  }
+
+  .training-pill {
+    top: calc(166px + var(--safe-top));
+    width: calc(100dvw - 24px - var(--safe-left) - var(--safe-right));
+    max-width: 440px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 12px;
+    padding: 8px 12px;
+    border-radius: 22px;
+  }
+
+  .clay-select {
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+
+  .clay-callout {
+    top: calc(166px + var(--safe-top));
+    padding: 8px 12px;
+    max-width: 44dvw;
+  }
+
+  /* Two-thumb sculpted 6-Limb Pad on portrait iPhone 14 Pro Max */
+  .limb-pad {
+    gap: 8px;
+    align-items: flex-end;
+  }
+
+  .pad-left-col {
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .clay-stick {
+    width: 100px;
+    height: 100px;
+  }
+
+  .clay-stick-knob {
+    width: 44px;
+    height: 44px;
+  }
+
+  .floor-clay-pill {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  .pad-right-cluster {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 286px;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .aim-strip {
+    width: 100%;
+    justify-content: space-between;
+    padding: 3px 4px;
+    gap: 3px;
+  }
+
+  .aim-label {
+    display: none;
+  }
+
+  .aim-btn {
+    flex: 1 1 0;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 4px;
+    font-size: 10.5px;
+  }
+
+  .bodymap-grid {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+    border-radius: 22px;
+  }
+
+  .clay-limb-btn,
+  .clay-util-btn {
+    min-height: 50px;
+    min-width: 44px;
+    padding: 4px 2px;
+    border-radius: 18px;
+  }
+
+  .clay-burst-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 11px;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 520px) {
+  .limb-pad .l-key {
+    display: none;
+  }
+}
+
+/* Narrow 320px WCAG 1.4.10 safety reflow */
+@media (max-width: 375px) {
+  .topbar-actions .clay-icon-btn {
+    font-size: 10px;
+    padding: 5px 4px;
+  }
+  .limb-pad {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .pad-left-col {
+    flex-direction: column;
+    width: auto;
+  }
+  .clay-stick {
+    width: 72px;
+    height: 72px;
+  }
+  .clay-stick-knob {
+    width: 34px;
+    height: 34px;
+  }
+  .floor-clay-pill {
+    padding: 4px 7px;
+    font-size: 10px;
+  }
+  .pad-right-cluster {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+  .bodymap-grid {
+    gap: 4px;
+    padding: 5px;
+  }
+  .clay-limb-btn,
+  .clay-util-btn {
+    min-height: 50px;
+    min-width: 44px;
+    font-size: 10px;
+  }
+  .training-pill {
+    padding: 5px 8px;
+    gap: 4px 8px;
+    font-size: 11px;
+  }
+}
+
+/* iPhone 14 Pro Max Landscape (932x430) & horizontal phone gaming */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud-topbar {
+    top: max(6px, var(--safe-top));
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .brand-pill {
+    padding: 5px 11px;
+    min-height: 44px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .brand-pill .tech-badge {
+    display: none;
+  }
+
+  body:is([data-screen="fight"], [data-screen="training"]) .brand-pill {
+    display: none;
+  }
+
+  .combat-hud {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 450px;
+    gap: 5px;
+  }
+
+  .fighter-hud {
+    padding: 4px 7px;
+    gap: 5px;
+    border-radius: 16px;
+  }
+
+  .doll-wrap {
+    width: 26px;
+    height: 32px;
+    border-radius: 9px;
+  }
+
+  .clay-doll {
+    width: 22px;
+    height: 28px;
+  }
+
+  .meter-row-top {
+    font-size: 10.5px;
+    gap: 4px;
+  }
+
+  .loco-tag[data-loco="stride"] {
+    display: none;
+  }
+
+  .win-pip {
+    width: 7px;
+    height: 7px;
+  }
+
+  .clock-pod {
+    min-width: 46px;
+    padding: 3px 6px;
+  }
+
+  .clock-time {
+    font-size: 14px;
+  }
+
+  .topbar-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .topbar-actions .clay-icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 5px 6px;
+    font-size: 10.5px;
+    white-space: nowrap;
+  }
+
+  .title-overlay {
+    padding-top: calc(54px + var(--safe-top));
+    padding-bottom: max(10px, var(--safe-bottom));
+  }
+
+  .title-hero {
+    gap: 6px;
+    max-height: calc(100dvh - 66px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .showcase-pill {
+    padding: 4px 12px;
+    font-size: 11px;
+  }
+
+  .hero-title {
+    font-size: clamp(1.45rem, 1rem + 2.2vw, 2.1rem);
+  }
+
+  .hero-sub {
+    font-size: 12px;
+    padding: 5px 14px;
+    max-width: 600px;
+  }
+
+  .mode-dock {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .clay-btn {
+    padding: 7px 10px;
+    min-height: 44px;
+    border-radius: 18px;
+  }
+
+  .btn-main {
+    font-size: 13px;
+  }
+
+  .select-panel {
+    max-height: calc(100dvh - 66px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .select-heading {
+    font-size: 16px;
+  }
+
+  .warrior-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .clay-warrior-card {
+    padding: 8px;
+    border-radius: 18px;
+  }
+
+  .clay-swatch {
+    width: 24px;
+    height: 24px;
+  }
+
+  .seg-clay-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 9px;
+  }
+
+  .training-pill {
+    top: calc(64px + var(--safe-top));
+    width: auto;
+    max-width: calc(100dvw - 260px - var(--safe-left) - var(--safe-right));
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 10px;
+    padding: 4px 10px;
+    border-radius: 18px;
+  }
+
+  .clay-select {
+    min-height: 44px;
+    padding: 4px 10px;
+  }
+
+  .clay-callout {
+    top: calc(64px + var(--safe-top));
+    padding: 6px 12px;
+  }
+
+  .limb-pad {
+    bottom: max(8px, var(--safe-bottom));
+  }
+
+  .clay-stick {
+    width: 96px;
+    height: 96px;
+  }
+
+  .clay-stick-knob {
+    width: 42px;
+    height: 42px;
+  }
+
+  .floor-clay-pill {
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+
+  .pad-right-cluster {
+    gap: 5px;
+  }
+
+  .aim-strip {
+    padding: 2px 4px;
+    gap: 3px;
+  }
+
+  .aim-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 8px;
+    font-size: 10.5px;
+  }
+
+  .bodymap-grid {
+    grid-template-columns: repeat(3, 76px);
+    gap: 5px;
+    padding: 6px;
+    border-radius: 20px;
+  }
+
+  .clay-limb-btn,
+  .clay-util-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 3px;
+    border-radius: 15px;
+  }
+
+  .clay-burst-btn {
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 11px;
+  }
+
+  .codex-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Reduced Motion Respect (Modern Web Guidance) */
@@ -1296,6 +1924,7 @@ body[data-cloud-host="1"] #limb-pad,
 body[data-cloud-host="1"] #btn-cloud-arena {
   display: none !important;
 }
+
 
 
 </style>
@@ -2124,6 +2753,7 @@ function createCameraRig() {
   let fov = 42 * (Math.PI / 180);
   let trauma = 0;
   let reducedMotion = false;
+  let lastMode = 'showcase';
 
   let cineActive = false;
   let cineTime = 0;
@@ -2155,9 +2785,12 @@ function createCameraRig() {
       cineFocus[1] = focusPos[1] ?? 1.2;
       cineFocus[2] = focusPos[2] ?? 0;
     },
-    update(dt, mode, p1Pos, p2Pos, time) {
+    update(dt, mode, p1Pos, p2Pos, time, aspect = 16 / 9) {
       const safeDt = clamp(dt, 0.001, 0.05);
       trauma = Math.max(0, trauma - safeDt * 1.9);
+
+      const safeAspect = clamp(Number(aspect) || (16 / 9), 0.35, 3.5);
+      const narrow = clamp((1.25 - safeAspect) / (1.25 - 0.45), 0, 1);
 
       let goalEyeX = 0, goalEyeY = 2.35, goalEyeZ = 7.4;
       let goalTgtX = 0, goalTgtY = 1.15, goalTgtZ = 0;
@@ -2167,37 +2800,51 @@ function createCameraRig() {
         cineTime += safeDt;
         const u = clamp(cineTime / cineDur, 0, 1);
         const arc = (cineType === 'ko' ? 0.55 : 0.38) * Math.sin(u * Math.PI);
-        const dist = cineType === 'buttSlam' ? 5.2 : cineType === 'sever' ? 4.4 : 4.7;
+        const dist = (cineType === 'buttSlam' ? 5.2 : cineType === 'sever' ? 4.4 : 4.7) * (1 + 0.50 * narrow);
         goalTgtX = cineFocus[0];
-        goalTgtY = clamp(cineFocus[1], 0.65, 2.6);
+        goalTgtY = clamp(cineFocus[1], 0.65, 2.6) - 0.28 * narrow;
         goalTgtZ = cineFocus[2];
         goalEyeX = goalTgtX + Math.sin(arc * 2.1) * dist * 0.48;
-        goalEyeY = goalTgtY + (cineType === 'buttSlam' ? 1.55 : 0.62);
+        goalEyeY = goalTgtY + (cineType === 'buttSlam' ? 1.55 : 0.62) + 0.25 * narrow;
         goalEyeZ = goalTgtZ + Math.cos(arc) * dist;
-        goalFov = 36 * (Math.PI / 180);
+        goalFov = (36 + 10 * narrow) * (Math.PI / 180);
         if (cineTime >= cineDur) cineActive = false;
       } else if (mode === 'showcase') {
         const orbit = reducedMotion ? 0.25 : time * 0.22;
         const midX = (p1Pos[0] + p2Pos[0]) * 0.5;
+        const sep = Math.abs(p1Pos[0] - p2Pos[0]);
+        goalFov = (40 + 12 * narrow) * (Math.PI / 180);
+        const horizHalfTan = Math.max(0.18, safeAspect * Math.tan(goalFov * 0.5));
+        const baseEyeZ = (6.2 + Math.cos(orbit) * 0.85) * (1 + 0.62 * narrow);
+        const minHorizZ = (sep * 0.5 + 1.45) / horizHalfTan;
         goalTgtX = midX * 0.55;
-        goalTgtY = 1.22;
+        goalTgtY = 1.22 - 0.48 * narrow;
         goalTgtZ = 0.0;
-        goalEyeX = goalTgtX + Math.sin(orbit) * 3.1;
-        goalEyeY = 2.15 + Math.sin(orbit * 1.4) * 0.22;
-        goalEyeZ = 6.2 + Math.cos(orbit) * 0.85;
-        goalFov = 40 * (Math.PI / 180);
+        goalEyeX = goalTgtX + Math.sin(orbit) * (3.1 * (1 - 0.35 * narrow));
+        goalEyeY = 2.15 + Math.sin(orbit * 1.4) * 0.22 + 0.24 * narrow;
+        goalEyeZ = Math.max(baseEyeZ, minHorizZ);
       } else {
         const midX = (p1Pos[0] + p2Pos[0]) * 0.5;
         const midY = (p1Pos[1] + p2Pos[1]) * 0.5;
         const sep = Math.abs(p1Pos[0] - p2Pos[0]);
         const zoomZ = clamp(4.75 + sep * 0.72 + midY * 0.35, 5.1, 10.4);
+        goalFov = (42 + 16 * narrow) * (Math.PI / 180);
+        const horizHalfTan = Math.max(0.18, safeAspect * Math.tan(goalFov * 0.5));
+        const minHorizZ = (sep * 0.5 + 1.65) / horizHalfTan;
         goalTgtX = clamp(midX, -5.2, 5.2);
-        goalTgtY = clamp(1.12 + midY * 0.55, 0.85, 2.95);
         goalTgtZ = 0;
         goalEyeX = goalTgtX;
-        goalEyeY = 1.98 + midY * 0.42 + (zoomZ - 5.1) * 0.14;
-        goalEyeZ = zoomZ;
-        goalFov = 42 * (Math.PI / 180);
+        goalEyeZ = Math.max(zoomZ * (1 + 0.55 * narrow), minHorizZ);
+        goalTgtY = clamp(1.12 + midY * 0.55, 0.85, 2.95) - (0.62 + Math.max(0, goalEyeZ - 10.0) * 0.035) * narrow;
+        goalEyeY = 1.98 + midY * 0.42 + (goalEyeZ - 5.1) * 0.11;
+      }
+
+      if (mode !== lastMode) {
+        lastMode = mode;
+        eyeX = goalEyeX;
+        velX = 0;
+        tgtX = goalTgtX;
+        tVelX = 0;
       }
 
       const stiff = cineActive ? 42 : 24;
@@ -2417,6 +3064,11 @@ async function createGpuContext(canvas) {
     };
   }
 
+  const isMobileHandset =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0)) &&
+    Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 460;
+
   let efficiencyMode = false;
   let resolutionOverride = null;
 
@@ -2429,7 +3081,14 @@ async function createGpuContext(canvas) {
   }
 
   function resize(cssW, cssH, dpr = 1) {
-    const capDpr = efficiencyMode ? Math.min(dpr, 0.72) : state.isFallback ? Math.min(dpr, 1.0) : Math.min(dpr, 1.75);
+    const isNarrowTouch =
+      (isMobileHandset || (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches)) &&
+      Math.min(cssW || 9999, cssH || 9999) <= 460;
+    const capDpr = efficiencyMode
+      ? Math.min(dpr, isNarrowTouch ? 0.75 : 0.72)
+      : state.isFallback
+        ? Math.min(dpr, 1.0)
+        : Math.min(dpr, isNarrowTouch ? 1.5 : 1.75);
     const pxW = resolutionOverride ? resolutionOverride.w : Math.max(1, Math.floor(cssW * capDpr));
     const pxH = resolutionOverride ? resolutionOverride.h : Math.max(1, Math.floor(cssH * capDpr));
     if (canvas.width !== pxW || canvas.height !== pxH || !state.targets) {
@@ -2508,6 +3167,7 @@ async function createGpuContext(canvas) {
 
   return {
     ...state,
+    isMobileHandset,
     get width() { return state.width; },
     get height() { return state.height; },
     get shadowSize() { return state.shadowSize; },
@@ -10863,7 +11523,7 @@ function createClayHudController(callbacks = {}) {
       }
     }
 
-    // Popover anchor fallback when CSS `position-area` is unsupported
+    // Popover anchor fallback when CSS `position-area` is unsupported (clamped for narrow mobile viewports)
     if (typeof CSS !== 'undefined' && !CSS.supports('position-area: bottom')) {
       for (const pop of document.querySelectorAll('[popover]')) {
         pop.addEventListener('beforetoggle', (ev) => {
@@ -10871,9 +11531,15 @@ function createClayHudController(callbacks = {}) {
           const trigger = document.querySelector(`[popovertarget="${pop.id}"]`);
           if (!trigger) return;
           const rect = trigger.getBoundingClientRect();
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const popW = Math.min(280, vw - 24);
+          const left = Math.max(12, Math.min(rect.right - popW, vw - popW - 12));
+          const top = Math.max(12, Math.min(vh - 280, rect.bottom + 8));
           pop.style.position = 'fixed';
-          pop.style.top = `${Math.min(window.innerHeight - 260, rect.bottom + 8)}px`;
-          pop.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+          pop.style.top = `${top}px`;
+          pop.style.left = `${left}px`;
+          pop.style.right = 'auto';
         });
       }
     }
@@ -11085,7 +11751,8 @@ function createClayHudController(callbacks = {}) {
         padInput.jump = dy < -0.52;
         padInput.crouch = dy > 0.52;
         if (els.touchKnob) {
-          els.touchKnob.style.transform = `translate(${dx * 28}px, ${dy * 28}px)`;
+          const travel = Math.max(18, r.width * 0.25);
+          els.touchKnob.style.transform = `translate(${dx * travel}px, ${dy * travel}px)`;
         }
       };
       els.touchStick.addEventListener('pointerdown', (ev) => {
@@ -11616,7 +12283,7 @@ async function boot() {
   } else {
     selection.prevQuality = urlQuality && urlQuality !== 'efficient'
       ? urlQuality
-      : (gpu.isFallback ? 'balanced' : 'high');
+      : (gpu.isFallback || gpu.isMobileHandset ? 'balanced' : 'high');
     selection.quality = urlQuality || (selection.efficiencyMode ? 'efficient' : selection.prevQuality);
   }
   if (selection.quality === 'efficient') {
@@ -12066,9 +12733,13 @@ async function boot() {
   });
 
   const handleResize = () => {
-    gpu.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+    const vw = window.visualViewport?.width || window.innerWidth;
+    const vh = window.visualViewport?.height || window.innerHeight;
+    gpu.resize(vw, vh, window.devicePixelRatio || 1);
   };
   window.addEventListener('resize', handleResize);
+  window.visualViewport?.addEventListener('resize', handleResize);
+  window.addEventListener('orientationchange', () => setTimeout(handleResize, 60));
   handleResize();
 
   hud.setScreen('title');
@@ -12181,7 +12852,8 @@ async function boot() {
     const st = combat.getState();
     const bones = stepOut ? stepOut.bones : combat.getBones();
     const camMode = screen === 'title' || screen === 'select' ? 'showcase' : 'fight';
-    camera.update(rawDt, camMode, st.fighters[0].pos, st.fighters[1].pos, simTime);
+    const aspect = gpu.width / Math.max(gpu.height, 1);
+    camera.update(rawDt, camMode, st.fighters[0].pos, st.fighters[1].pos, simTime, aspect);
 
     const eff = selection.efficiencyMode;
     const qNum = eff ? -1 : (selection.quality === 'ultra' || selection.quality === 'cloudUltra') ? 2 : selection.quality === 'high' ? 1 : 0;

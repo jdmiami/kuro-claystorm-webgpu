@@ -111,7 +111,7 @@ export function createClayHudController(callbacks = {}) {
       }
     }
 
-    // Popover anchor fallback when CSS `position-area` is unsupported
+    // Popover anchor fallback when CSS `position-area` is unsupported (clamped for narrow mobile viewports)
     if (typeof CSS !== 'undefined' && !CSS.supports('position-area: bottom')) {
       for (const pop of document.querySelectorAll('[popover]')) {
         pop.addEventListener('beforetoggle', (ev) => {
@@ -119,9 +119,15 @@ export function createClayHudController(callbacks = {}) {
           const trigger = document.querySelector(`[popovertarget="${pop.id}"]`);
           if (!trigger) return;
           const rect = trigger.getBoundingClientRect();
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const popW = Math.min(280, vw - 24);
+          const left = Math.max(12, Math.min(rect.right - popW, vw - popW - 12));
+          const top = Math.max(12, Math.min(vh - 280, rect.bottom + 8));
           pop.style.position = 'fixed';
-          pop.style.top = `${Math.min(window.innerHeight - 260, rect.bottom + 8)}px`;
-          pop.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+          pop.style.top = `${top}px`;
+          pop.style.left = `${left}px`;
+          pop.style.right = 'auto';
         });
       }
     }
@@ -333,7 +339,8 @@ export function createClayHudController(callbacks = {}) {
         padInput.jump = dy < -0.52;
         padInput.crouch = dy > 0.52;
         if (els.touchKnob) {
-          els.touchKnob.style.transform = `translate(${dx * 28}px, ${dy * 28}px)`;
+          const travel = Math.max(18, r.width * 0.25);
+          els.touchKnob.style.transform = `translate(${dx * travel}px, ${dy * travel}px)`;
         }
       };
       els.touchStick.addEventListener('pointerdown', (ev) => {

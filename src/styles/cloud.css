@@ -46,23 +46,47 @@
     inset -3px -3px 8px rgba(255, 246, 234, 0.10);
 
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --target-size: 24px;
   color-scheme: dark;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
 }
 
 *, *::before, *::after {
   box-sizing: border-box;
 }
 
+html {
+  scroll-padding-top: calc(110px + var(--safe-top));
+  scroll-padding-bottom: calc(24px + var(--safe-bottom));
+}
+
 html, body {
   margin: 0;
   padding: 0;
   min-block-size: 100dvb;
-  overflow-x: clip;
   background: radial-gradient(circle at 50% 0%, #2c231e 0%, var(--clay-bg) 62%, #15110f 100%);
   color: var(--clay-cream);
   font-family: "Trebuchet MS", "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-wrap: break-word;
   touch-action: manipulation;
+}
+
+@media (pointer: coarse) {
+  :where(button, select, textarea, input:not([type="checkbox"], [type="radio"]), a.clay-icon-btn, a.clay-btn, a.clay-pill-btn, summary.clay-pill-btn) {
+    min-block-size: var(--target-size);
+    min-inline-size: var(--target-size);
+  }
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
@@ -86,7 +110,7 @@ html, body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-:where(a, button, select, input, [tabindex]):focus-visible {
+:where(a, button, select, input, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--clay-cream);
   outline-offset: 3px;
 }
@@ -117,7 +141,10 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  padding: 10px 14px;
+  padding-top: max(10px, var(--safe-top));
+  padding-bottom: 10px;
+  padding-left: max(14px, var(--safe-left));
+  padding-right: max(14px, var(--safe-right));
   background: rgba(24, 19, 16, 0.88);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(255, 244, 228, 0.08);
@@ -218,7 +245,7 @@ html, body {
   font: 700 12px/1 inherit;
   letter-spacing: 0.04em;
   padding: 10px 14px;
-  min-block-size: 38px;
+  min-block-size: max(38px, var(--target-size));
   border-radius: var(--clay-radius-pill);
   box-shadow: var(--clay-shadow-sm);
   text-decoration: none;
@@ -271,7 +298,10 @@ html, body {
   z-index: 5;
   width: min(1320px, 100%);
   margin-inline: auto;
-  padding: 12px 14px 24px;
+  padding-top: 12px;
+  padding-right: max(14px, var(--safe-right));
+  padding-bottom: max(22px, var(--safe-bottom));
+  padding-left: max(14px, var(--safe-left));
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -283,7 +313,7 @@ html, body {
   contain-intrinsic-size: auto 1280px auto 720px;
 
   position: relative;
-  width: min(100%, 1280px, max(320px, calc((100dvb - 190px) * 16 / 9)));
+  width: min(100%, 1280px, max(280px, calc((100dvb - 190px) * 16 / 9)));
   aspect-ratio: 16 / 9;
   margin-inline: auto;
   padding: 8px;
@@ -492,6 +522,28 @@ html, body {
   gap: 10px 14px;
 }
 
+.cloud-studio-details {
+  flex: 1 1 100%;
+}
+
+.cloud-studio-summary {
+  display: none;
+  list-style: none;
+  cursor: pointer;
+}
+
+.cloud-studio-summary::-webkit-details-marker {
+  display: none;
+}
+
+.cloud-studio-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
 .dock-group {
   display: flex;
   flex-wrap: wrap;
@@ -535,7 +587,7 @@ html, body {
 .dock-action-btn {
   padding: 9px 13px;
   font-size: 12px;
-  min-block-size: 38px;
+  min-block-size: max(38px, var(--target-size));
 }
 
 .clay-btn:hover {
@@ -912,7 +964,11 @@ kbd {
   background: linear-gradient(155deg, #42352d, #2c231e);
   color: var(--clay-cream);
   box-shadow: var(--clay-shadow);
-  min-width: 268px;
+  min-width: min(268px, calc(100dvw - 24px - var(--safe-left) - var(--safe-right)));
+  max-width: calc(100dvw - 20px - var(--safe-left) - var(--safe-right));
+  max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   inset: auto;
 }
 
@@ -986,9 +1042,12 @@ dialog::backdrop {
 .clay-dialog {
   border: 1px solid rgba(255, 244, 228, 0.14);
   border-radius: 34px;
-  padding: 24px 26px;
-  max-width: 500px;
-  width: calc(100vw - 28px);
+  padding: 22px 24px;
+  max-width: min(500px, calc(100dvw - 24px - var(--safe-left) - var(--safe-right)));
+  max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  width: calc(100dvw - 24px);
   background: linear-gradient(155deg, #43362e, #2b221d);
   color: var(--clay-cream);
   box-shadow: var(--clay-shadow);
@@ -1016,14 +1075,16 @@ dialog::backdrop {
 
 .dialog-title {
   margin: 4px 0 0;
-  font-size: 24px;
+  font-size: clamp(1.25rem, 1rem + 1.2vw, 1.5rem);
   font-weight: 900;
+  text-wrap: balance;
 }
 
 .dialog-desc {
   margin: 0;
   font-size: 14px;
   line-height: 1.45;
+  text-wrap: pretty;
   color: var(--clay-muted);
 }
 
@@ -1149,8 +1210,10 @@ dialog::backdrop {
 .role-choice label {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
   flex: 1;
+  min-block-size: var(--target-size);
   cursor: pointer;
   padding: 4px 0;
 }
@@ -1185,29 +1248,491 @@ dialog::backdrop {
 }
 
 /* ============================================================================
+ * iOS Safari Immersive Fullscreen Fallback (`body.is-immersive-stream`)
+ * ============================================================================ */
+body.is-immersive-stream .cloud-topbar {
+  position: fixed;
+  top: max(6px, var(--safe-top));
+  left: max(10px, var(--safe-left));
+  right: max(10px, var(--safe-right));
+  padding: 6px 10px;
+  background: rgba(24, 19, 16, 0.56);
+  border-radius: 22px;
+  border: 1px solid rgba(255, 244, 228, 0.14);
+}
+
+body.is-immersive-stream .topbar-left {
+  display: none;
+}
+
+body.is-immersive-stream .topbar-actions {
+  width: 100%;
+  justify-content: flex-end;
+}
+
+body.is-immersive-stream .cloud-main {
+  padding: 0;
+}
+
+body.is-immersive-stream .stream-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: 100dvw;
+  height: 100dvh;
+  max-width: none;
+  padding: 0;
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+
+body.is-immersive-stream #stream-canvas {
+  border-radius: 0;
+  object-fit: contain;
+}
+
+body.is-immersive-stream .stream-hud-chip {
+  top: max(12px, var(--safe-top));
+  left: max(12px, var(--safe-left));
+}
+
+body.is-immersive-stream #cloud-match-dock {
+  display: none;
+}
+
+body.is-immersive-stream #cloud-limb-pad:not([hidden]) {
+  position: fixed;
+  left: max(10px, var(--safe-left));
+  right: max(10px, var(--safe-right));
+  bottom: max(10px, var(--safe-bottom));
+  z-index: 18;
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  pointer-events: none;
+}
+
+body.is-immersive-stream #cloud-limb-pad > * {
+  pointer-events: auto;
+}
+
+body.is-immersive-stream #cloud-limb-pad .pad-left-col {
+  background: transparent;
+}
+
+body.is-immersive-stream #cloud-limb-pad .pad-owner-row,
+body.is-immersive-stream #cloud-limb-pad .pad-kbd-hint,
+body.is-immersive-stream #cloud-limb-pad .move-dpad {
+  display: none;
+}
+
+/* ============================================================================
  * Responsive Narrow / Mobile & Reduced Motion
  * ============================================================================ */
 @media (max-width: 820px) {
-  .cloud-telemetry-strip {
-    grid-template-columns: 1fr;
-    justify-items: stretch;
-  }
-  .tele-center {
-    flex-direction: row;
-    justify-content: space-between;
-  }
   .role-options {
     grid-template-columns: 1fr;
   }
-  .cloud-limb-pad {
-    justify-content: center;
-  }
-  .pad-right-cluster {
-    align-items: center;
-    width: 100%;
-  }
   .bodymap-grid {
     grid-template-columns: repeat(3, minmax(76px, 92px));
+  }
+}
+
+/* iPhone 14 Pro Max Portrait (430x932) & compact handsets */
+@media (max-width: 600px) {
+  .cloud-topbar {
+    gap: 6px 8px;
+    padding-top: max(8px, var(--safe-top));
+    padding-bottom: 8px;
+    padding-left: max(10px, var(--safe-left));
+    padding-right: max(10px, var(--safe-right));
+  }
+
+  .brand-pill {
+    padding: 6px 11px;
+    font-size: 11px;
+    min-height: 40px;
+  }
+
+  .gpu-badge {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+
+  .roster-bar {
+    gap: 4px;
+  }
+
+  .roster-pill {
+    padding: 5px 8px;
+    font-size: 10.5px;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    gap: 5px;
+    justify-content: space-between;
+  }
+
+  .topbar-actions .clay-icon-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+
+  .cloud-main {
+    padding-top: 8px;
+    padding-left: max(10px, var(--safe-left));
+    padding-right: max(10px, var(--safe-right));
+    padding-bottom: max(14px, var(--safe-bottom));
+    gap: 8px;
+  }
+
+  .stream-stage {
+    width: 100%;
+    padding: 5px;
+    border-radius: 20px;
+  }
+
+  #stream-canvas {
+    border-radius: 15px;
+  }
+
+  .stream-hud-chip {
+    top: 10px;
+    left: 10px;
+    padding: 4px 9px;
+    font-size: 10px;
+  }
+
+  .cloud-match-dock {
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 24px;
+  }
+
+  .cloud-telemetry-strip {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .tele-fighter {
+    flex-wrap: wrap;
+    gap: 4px 5px;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+
+  .tele-fighter strong {
+    font-size: 11px;
+  }
+
+  .tele-fighter .loco-tag {
+    display: none;
+  }
+
+  .tele-hp-bar {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+    order: 3;
+  }
+
+  .hp-num {
+    font-size: 11px;
+  }
+
+  .win-pips {
+    gap: 2px;
+  }
+
+  .win-pip {
+    width: 8px;
+    height: 8px;
+  }
+
+  .tele-center {
+    padding: 4px 8px;
+  }
+
+  .clock-time {
+    font-size: 15px;
+  }
+
+  .dock-controls-grid {
+    gap: 8px;
+  }
+
+  .dock-group-primary {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .dock-group-primary .group-label {
+    display: none;
+  }
+
+  .dock-btn-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .dock-action-btn {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+  }
+
+  .cloud-studio-summary {
+    display: inline-flex;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 14px;
+    justify-content: space-between;
+  }
+
+  .cloud-studio-summary::after {
+    content: "▾";
+    font-size: 13px;
+    opacity: 0.85;
+  }
+
+  .cloud-studio-details[open] .cloud-studio-summary::after {
+    content: "▴";
+  }
+
+  .cloud-studio-body {
+    margin-top: 8px;
+    gap: 8px;
+  }
+
+  .seg-clay-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 10px;
+  }
+
+  /* Side-by-side two-thumb personal 6-Limb Pad on portrait iPhone 14 Pro Max */
+  .cloud-limb-pad {
+    padding: 10px 12px;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    border-radius: 24px;
+  }
+
+  .pad-left-col {
+    flex: 0 0 104px;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .pad-owner-row {
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .pad-owner-pill {
+    padding: 4px 10px;
+    font-size: 10.5px;
+    text-align: center;
+  }
+
+  .floor-clay-pill {
+    padding: 4px 9px;
+    font-size: 10.5px;
+  }
+
+  .move-dpad,
+  .pad-kbd-hint {
+    display: none;
+  }
+
+  .clay-stick {
+    width: 100px;
+    height: 100px;
+  }
+
+  .clay-stick-knob {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pad-right-cluster {
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .aim-strip {
+    width: 100%;
+    justify-content: space-between;
+    padding: 3px 4px;
+    gap: 3px;
+  }
+
+  .aim-label {
+    display: none;
+  }
+
+  .aim-btn {
+    flex: 1 1 0;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 4px;
+    font-size: 10.5px;
+  }
+
+  .bodymap-grid {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 7px;
+    border-radius: 20px;
+  }
+
+  .clay-limb-btn,
+  .clay-util-btn {
+    min-height: 48px;
+    min-width: 44px;
+    padding: 4px 2px;
+    border-radius: 17px;
+  }
+
+  .clay-burst-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 11px;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 520px) {
+  .cloud-limb-pad .l-key {
+    display: none;
+  }
+}
+
+/* Narrow 320px WCAG 1.4.10 safety reflow */
+@media (max-width: 375px) {
+  .cloud-limb-pad {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .pad-left-col {
+    flex: 1 1 100%;
+  }
+  .clay-stick {
+    width: 84px;
+    height: 84px;
+  }
+}
+
+/* iPhone 14 Pro Max Landscape (932x430) & horizontal streaming */
+@media (max-height: 520px) and (orientation: landscape) {
+  .cloud-topbar {
+    padding-top: max(6px, var(--safe-top));
+    padding-bottom: 6px;
+    gap: 5px 8px;
+  }
+
+  .brand-pill {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  .gpu-badge,
+  .roster-pill {
+    padding: 5px 9px;
+    font-size: 10.5px;
+  }
+
+  .topbar-actions .clay-icon-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  .cloud-main {
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .stream-stage {
+    width: min(100%, calc((100dvb - 115px) * 16 / 9));
+    padding: 5px;
+    border-radius: 20px;
+  }
+
+  .cloud-studio-summary {
+    display: inline-flex;
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+
+  .dock-action-btn,
+  .seg-clay-btn,
+  .aim-btn,
+  .clay-burst-btn,
+  .clay-pill-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .cloud-limb-pad {
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    padding: 10px 14px;
+  }
+
+  .move-dpad,
+  .pad-kbd-hint {
+    display: none;
+  }
+
+  .pad-left-col {
+    flex: 0 0 auto;
+  }
+
+  .pad-right-cluster {
+    width: auto;
+    align-items: flex-end;
+  }
+
+  .bodymap-grid {
+    grid-template-columns: repeat(3, 82px);
+  }
+
+  .clay-limb-btn,
+  .clay-util-btn {
+    min-height: 46px;
+  }
+
+  .clay-dialog {
+    max-block-size: calc(100dvb - 16px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 18px;
+  }
+
+  .dialog-desc {
+    margin-block: 4px 6px;
+    font-size: 12px;
+  }
+
+  .login-form {
+    gap: 8px;
+  }
+
+  .role-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

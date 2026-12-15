@@ -284,7 +284,7 @@ async function boot() {
   } else {
     selection.prevQuality = urlQuality && urlQuality !== 'efficient'
       ? urlQuality
-      : (gpu.isFallback ? 'balanced' : 'high');
+      : (gpu.isFallback || gpu.isMobileHandset ? 'balanced' : 'high');
     selection.quality = urlQuality || (selection.efficiencyMode ? 'efficient' : selection.prevQuality);
   }
   if (selection.quality === 'efficient') {
@@ -734,9 +734,13 @@ async function boot() {
   });
 
   const handleResize = () => {
-    gpu.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+    const vw = window.visualViewport?.width || window.innerWidth;
+    const vh = window.visualViewport?.height || window.innerHeight;
+    gpu.resize(vw, vh, window.devicePixelRatio || 1);
   };
   window.addEventListener('resize', handleResize);
+  window.visualViewport?.addEventListener('resize', handleResize);
+  window.addEventListener('orientationchange', () => setTimeout(handleResize, 60));
   handleResize();
 
   hud.setScreen('title');
@@ -849,7 +853,8 @@ async function boot() {
     const st = combat.getState();
     const bones = stepOut ? stepOut.bones : combat.getBones();
     const camMode = screen === 'title' || screen === 'select' ? 'showcase' : 'fight';
-    camera.update(rawDt, camMode, st.fighters[0].pos, st.fighters[1].pos, simTime);
+    const aspect = gpu.width / Math.max(gpu.height, 1);
+    camera.update(rawDt, camMode, st.fighters[0].pos, st.fighters[1].pos, simTime, aspect);
 
     const eff = selection.efficiencyMode;
     const qNum = eff ? -1 : (selection.quality === 'ultra' || selection.quality === 'cloudUltra') ? 2 : selection.quality === 'high' ? 1 : 0;

@@ -1320,19 +1320,44 @@ function createCloudClient() {
 
     els.btnFullscreen?.addEventListener('click', async () => {
       sound.playUiEarcon('select');
-      try {
-        if (!document.fullscreenElement) {
-          await els.streamStage?.requestFullscreen();
-          els.btnFullscreen.setAttribute('aria-pressed', 'true');
-        } else {
-          await document.exitFullscreen();
-          els.btnFullscreen.setAttribute('aria-pressed', 'false');
-        }
-      } catch {}
+      const setPressed = (on) => {
+        els.btnFullscreen.setAttribute('aria-pressed', String(on));
+        const sp = els.btnFullscreen.querySelector('span');
+        if (sp) sp.textContent = on ? 'Exit Full' : 'Fullscreen';
+      };
+      if (document.body.classList.contains('is-immersive-stream')) {
+        document.body.classList.remove('is-immersive-stream');
+        setPressed(false);
+        return;
+      }
+      const fsFn = els.streamStage?.requestFullscreen || els.streamStage?.webkitRequestFullscreen;
+      if (typeof fsFn === 'function' && document.fullscreenEnabled !== false) {
+        try {
+          if (!document.fullscreenElement) {
+            await fsFn.call(els.streamStage);
+            setPressed(true);
+          } else {
+            await document.exitFullscreen();
+            setPressed(false);
+          }
+          return;
+        } catch {}
+      }
+      // iOS Safari fallback: edge-to-edge immersive stream layout with floating 6-limb pad
+      const next = document.body.classList.toggle('is-immersive-stream');
+      setPressed(next);
     });
     document.addEventListener('fullscreenchange', () => {
-      const isFs = document.fullscreenElement === els.streamStage;
+      const isFs = document.fullscreenElement === els.streamStage || document.body.classList.contains('is-immersive-stream');
       els.btnFullscreen?.setAttribute('aria-pressed', String(isFs));
+    });
+    window.addEventListener('keydown', (ev) => {
+      if (ev.code === 'Escape' && document.body.classList.contains('is-immersive-stream')) {
+        document.body.classList.remove('is-immersive-stream');
+        els.btnFullscreen?.setAttribute('aria-pressed', 'false');
+        const sp = els.btnFullscreen?.querySelector('span');
+        if (sp) sp.textContent = 'Fullscreen';
+      }
     });
 
     els.btnLobbySwitch?.addEventListener('click', () => {
@@ -1529,7 +1554,8 @@ function createCloudClient() {
         padState.jump = dy < -0.52;
         padState.crouch = dy > 0.52;
         if (els.stickKnob) {
-          els.stickKnob.style.transform = `translate(${dx * 28}px, ${dy * 28}px)`;
+          const travel = Math.max(18, r.width * 0.25);
+          els.stickKnob.style.transform = `translate(${dx * travel}px, ${dy * travel}px)`;
         }
         stepInputSend();
       };
@@ -1554,6 +1580,11 @@ function createCloudClient() {
       };
       els.stick.addEventListener('pointerup', resetStick);
       els.stick.addEventListener('pointercancel', resetStick);
+    }
+
+    const studioDetails = $('cloud-studio-details');
+    if (studioDetails && (window.innerWidth <= 600 || window.innerHeight <= 520)) {
+      studioDetails.open = false;
     }
   }
 

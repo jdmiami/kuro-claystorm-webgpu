@@ -172,6 +172,11 @@ export async function createGpuContext(canvas) {
     };
   }
 
+  const isMobileHandset =
+    typeof window !== 'undefined' &&
+    (window.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0)) &&
+    Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 460;
+
   let efficiencyMode = false;
   let resolutionOverride = null;
 
@@ -184,7 +189,14 @@ export async function createGpuContext(canvas) {
   }
 
   function resize(cssW, cssH, dpr = 1) {
-    const capDpr = efficiencyMode ? Math.min(dpr, 0.72) : state.isFallback ? Math.min(dpr, 1.0) : Math.min(dpr, 1.75);
+    const isNarrowTouch =
+      (isMobileHandset || (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches)) &&
+      Math.min(cssW || 9999, cssH || 9999) <= 460;
+    const capDpr = efficiencyMode
+      ? Math.min(dpr, isNarrowTouch ? 0.75 : 0.72)
+      : state.isFallback
+        ? Math.min(dpr, 1.0)
+        : Math.min(dpr, isNarrowTouch ? 1.5 : 1.75);
     const pxW = resolutionOverride ? resolutionOverride.w : Math.max(1, Math.floor(cssW * capDpr));
     const pxH = resolutionOverride ? resolutionOverride.h : Math.max(1, Math.floor(cssH * capDpr));
     if (canvas.width !== pxW || canvas.height !== pxH || !state.targets) {
@@ -263,6 +275,7 @@ export async function createGpuContext(canvas) {
 
   return {
     ...state,
+    isMobileHandset,
     get width() { return state.width; },
     get height() { return state.height; },
     get shadowSize() { return state.shadowSize; },

@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1e1916">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>KURO: CLAYSTORM — Cloud GPU Browser Arena</title>
   <meta name="description" content="Stream KURO: CLAYSTORM 60FPS WebGPU MLS-MPM clay & NVIDIA TinyNeDO combat directly from GPU.ai with H.264 WebCodecs, zero-latency local Web Audio foley, and personal 6-limb controls.">
   <link rel="icon" href="data:,">
@@ -149,7 +153,7 @@
 
       <!-- Quick Cloud Match & Roster Dock -->
       <div class="dock-controls-grid">
-        <div class="dock-group">
+        <div class="dock-group dock-group-primary">
           <span class="group-label">Match Mode</span>
           <div class="dock-btn-row">
             <button id="btn-cmd-versus" class="clay-btn clay-btn-primary dock-action-btn" type="button" data-cloud-mode="versus">2P Cloud Versus</button>
@@ -159,49 +163,54 @@
           </div>
         </div>
 
-        <div class="dock-group">
-          <span class="group-label">Fighter 1</span>
-          <div class="seg-clay" role="group" aria-label="Select Fighter 1">
-            <button class="seg-clay-btn" type="button" data-cloud-p1="kaze" aria-pressed="true">Kaze</button>
-            <button class="seg-clay-btn" type="button" data-cloud-p1="kuro" aria-pressed="false">Kuro</button>
-            <button class="seg-clay-btn" type="button" data-cloud-p1="shin" aria-pressed="false">Shin</button>
-            <button class="seg-clay-btn" type="button" data-cloud-p1="raijin" aria-pressed="false">Raijin</button>
-          </div>
-        </div>
+        <details id="cloud-studio-details" class="cloud-studio-details" open>
+          <summary class="cloud-studio-summary clay-pill-btn">Fighters, NeDO Weave &amp; Density</summary>
+          <div class="cloud-studio-body">
+            <div class="dock-group">
+              <span class="group-label">Fighter 1</span>
+              <div class="seg-clay" role="group" aria-label="Select Fighter 1">
+                <button class="seg-clay-btn" type="button" data-cloud-p1="kaze" aria-pressed="true">Kaze</button>
+                <button class="seg-clay-btn" type="button" data-cloud-p1="kuro" aria-pressed="false">Kuro</button>
+                <button class="seg-clay-btn" type="button" data-cloud-p1="shin" aria-pressed="false">Shin</button>
+                <button class="seg-clay-btn" type="button" data-cloud-p1="raijin" aria-pressed="false">Raijin</button>
+              </div>
+            </div>
 
-        <div class="dock-group">
-          <span class="group-label">Fighter 2</span>
-          <div class="seg-clay" role="group" aria-label="Select Fighter 2">
-            <button class="seg-clay-btn" type="button" data-cloud-p2="kaze" aria-pressed="false">Kaze</button>
-            <button class="seg-clay-btn" type="button" data-cloud-p2="kuro" aria-pressed="true">Kuro</button>
-            <button class="seg-clay-btn" type="button" data-cloud-p2="shin" aria-pressed="false">Shin</button>
-            <button class="seg-clay-btn" type="button" data-cloud-p2="raijin" aria-pressed="false">Raijin</button>
-          </div>
-        </div>
+            <div class="dock-group">
+              <span class="group-label">Fighter 2</span>
+              <div class="seg-clay" role="group" aria-label="Select Fighter 2">
+                <button class="seg-clay-btn" type="button" data-cloud-p2="kaze" aria-pressed="false">Kaze</button>
+                <button class="seg-clay-btn" type="button" data-cloud-p2="kuro" aria-pressed="true">Kuro</button>
+                <button class="seg-clay-btn" type="button" data-cloud-p2="shin" aria-pressed="false">Shin</button>
+                <button class="seg-clay-btn" type="button" data-cloud-p2="raijin" aria-pressed="false">Raijin</button>
+              </div>
+            </div>
 
-        <div class="dock-group">
-          <span class="group-label">NeDO Weave</span>
-          <div class="seg-clay" role="group" aria-label="Select TinyNeDO Cloth Weave">
-            <button class="seg-clay-btn" type="button" data-cloud-weave="silk" aria-pressed="true">Silk</button>
-            <button class="seg-clay-btn" type="button" data-cloud-weave="linen" aria-pressed="false">Linen</button>
-            <button class="seg-clay-btn" type="button" data-cloud-weave="denim" aria-pressed="false">Denim</button>
-          </div>
-        </div>
+            <div class="dock-group">
+              <span class="group-label">NeDO Weave</span>
+              <div class="seg-clay" role="group" aria-label="Select TinyNeDO Cloth Weave">
+                <button class="seg-clay-btn" type="button" data-cloud-weave="silk" aria-pressed="true">Silk</button>
+                <button class="seg-clay-btn" type="button" data-cloud-weave="linen" aria-pressed="false">Linen</button>
+                <button class="seg-clay-btn" type="button" data-cloud-weave="denim" aria-pressed="false">Denim</button>
+              </div>
+            </div>
 
-        <div class="dock-group">
-          <span class="group-label">GPU Clay Density</span>
-          <div class="seg-clay" role="group" aria-label="Switch Cloud Quality Preset">
-            <button id="btn-dock-ultra" class="seg-clay-btn" type="button" data-cloud-quality="cloudUltra" aria-pressed="true">🔥 Cloud Ultra (16K)</button>
-            <button id="btn-dock-efficient" class="seg-clay-btn" type="button" data-cloud-quality="efficient" aria-pressed="false">⚡ Full Efficiency (1.4K)</button>
-          </div>
-        </div>
+            <div class="dock-group">
+              <span class="group-label">GPU Clay Density</span>
+              <div class="seg-clay" role="group" aria-label="Switch Cloud Quality Preset">
+                <button id="btn-dock-ultra" class="seg-clay-btn" type="button" data-cloud-quality="cloudUltra" aria-pressed="true">🔥 Cloud Ultra (16K)</button>
+                <button id="btn-dock-efficient" class="seg-clay-btn" type="button" data-cloud-quality="efficient" aria-pressed="false">⚡ Full Efficiency (1.4K)</button>
+              </div>
+            </div>
 
-        <div class="dock-group dock-links">
-          <span class="group-label">Mode</span>
-          <div class="dock-btn-row">
-            <a class="clay-pill-btn" href="index.html?local=1">Local WebGPU</a>
+            <div class="dock-group dock-links">
+              <span class="group-label">Mode</span>
+              <div class="dock-btn-row">
+                <a class="clay-pill-btn" href="index.html?local=1">Local WebGPU</a>
+              </div>
+            </div>
           </div>
-        </div>
+        </details>
       </div>
 
       <div id="spectator-banner" class="spectator-banner clay-pill" hidden>

@@ -328,6 +328,7 @@ export function createCameraRig() {
   let fov = 42 * (Math.PI / 180);
   let trauma = 0;
   let reducedMotion = false;
+  let lastMode = 'showcase';
 
   let cineActive = false;
   let cineTime = 0;
@@ -359,9 +360,12 @@ export function createCameraRig() {
       cineFocus[1] = focusPos[1] ?? 1.2;
       cineFocus[2] = focusPos[2] ?? 0;
     },
-    update(dt, mode, p1Pos, p2Pos, time) {
+    update(dt, mode, p1Pos, p2Pos, time, aspect = 16 / 9) {
       const safeDt = clamp(dt, 0.001, 0.05);
       trauma = Math.max(0, trauma - safeDt * 1.9);
+
+      const safeAspect = clamp(Number(aspect) || (16 / 9), 0.35, 3.5);
+      const narrow = clamp((1.25 - safeAspect) / (1.25 - 0.45), 0, 1);
 
       let goalEyeX = 0, goalEyeY = 2.35, goalEyeZ = 7.4;
       let goalTgtX = 0, goalTgtY = 1.15, goalTgtZ = 0;
@@ -371,37 +375,51 @@ export function createCameraRig() {
         cineTime += safeDt;
         const u = clamp(cineTime / cineDur, 0, 1);
         const arc = (cineType === 'ko' ? 0.55 : 0.38) * Math.sin(u * Math.PI);
-        const dist = cineType === 'buttSlam' ? 5.2 : cineType === 'sever' ? 4.4 : 4.7;
+        const dist = (cineType === 'buttSlam' ? 5.2 : cineType === 'sever' ? 4.4 : 4.7) * (1 + 0.50 * narrow);
         goalTgtX = cineFocus[0];
-        goalTgtY = clamp(cineFocus[1], 0.65, 2.6);
+        goalTgtY = clamp(cineFocus[1], 0.65, 2.6) - 0.28 * narrow;
         goalTgtZ = cineFocus[2];
         goalEyeX = goalTgtX + Math.sin(arc * 2.1) * dist * 0.48;
-        goalEyeY = goalTgtY + (cineType === 'buttSlam' ? 1.55 : 0.62);
+        goalEyeY = goalTgtY + (cineType === 'buttSlam' ? 1.55 : 0.62) + 0.25 * narrow;
         goalEyeZ = goalTgtZ + Math.cos(arc) * dist;
-        goalFov = 36 * (Math.PI / 180);
+        goalFov = (36 + 10 * narrow) * (Math.PI / 180);
         if (cineTime >= cineDur) cineActive = false;
       } else if (mode === 'showcase') {
         const orbit = reducedMotion ? 0.25 : time * 0.22;
         const midX = (p1Pos[0] + p2Pos[0]) * 0.5;
+        const sep = Math.abs(p1Pos[0] - p2Pos[0]);
+        goalFov = (40 + 12 * narrow) * (Math.PI / 180);
+        const horizHalfTan = Math.max(0.18, safeAspect * Math.tan(goalFov * 0.5));
+        const baseEyeZ = (6.2 + Math.cos(orbit) * 0.85) * (1 + 0.62 * narrow);
+        const minHorizZ = (sep * 0.5 + 1.45) / horizHalfTan;
         goalTgtX = midX * 0.55;
-        goalTgtY = 1.22;
+        goalTgtY = 1.22 - 0.48 * narrow;
         goalTgtZ = 0.0;
-        goalEyeX = goalTgtX + Math.sin(orbit) * 3.1;
-        goalEyeY = 2.15 + Math.sin(orbit * 1.4) * 0.22;
-        goalEyeZ = 6.2 + Math.cos(orbit) * 0.85;
-        goalFov = 40 * (Math.PI / 180);
+        goalEyeX = goalTgtX + Math.sin(orbit) * (3.1 * (1 - 0.35 * narrow));
+        goalEyeY = 2.15 + Math.sin(orbit * 1.4) * 0.22 + 0.24 * narrow;
+        goalEyeZ = Math.max(baseEyeZ, minHorizZ);
       } else {
         const midX = (p1Pos[0] + p2Pos[0]) * 0.5;
         const midY = (p1Pos[1] + p2Pos[1]) * 0.5;
         const sep = Math.abs(p1Pos[0] - p2Pos[0]);
         const zoomZ = clamp(4.75 + sep * 0.72 + midY * 0.35, 5.1, 10.4);
+        goalFov = (42 + 16 * narrow) * (Math.PI / 180);
+        const horizHalfTan = Math.max(0.18, safeAspect * Math.tan(goalFov * 0.5));
+        const minHorizZ = (sep * 0.5 + 1.65) / horizHalfTan;
         goalTgtX = clamp(midX, -5.2, 5.2);
-        goalTgtY = clamp(1.12 + midY * 0.55, 0.85, 2.95);
         goalTgtZ = 0;
         goalEyeX = goalTgtX;
-        goalEyeY = 1.98 + midY * 0.42 + (zoomZ - 5.1) * 0.14;
-        goalEyeZ = zoomZ;
-        goalFov = 42 * (Math.PI / 180);
+        goalEyeZ = Math.max(zoomZ * (1 + 0.55 * narrow), minHorizZ);
+        goalTgtY = clamp(1.12 + midY * 0.55, 0.85, 2.95) - (0.62 + Math.max(0, goalEyeZ - 10.0) * 0.035) * narrow;
+        goalEyeY = 1.98 + midY * 0.42 + (goalEyeZ - 5.1) * 0.11;
+      }
+
+      if (mode !== lastMode) {
+        lastMode = mode;
+        eyeX = goalEyeX;
+        velX = 0;
+        tgtX = goalTgtX;
+        tVelX = 0;
       }
 
       const stiff = cineActive ? 42 : 24;

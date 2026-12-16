@@ -246,6 +246,7 @@ fn applyImpactToParticle(
   let targetFighter = impMeta.x;
   let targetZone = impMeta.y;
   let squashAmt = impMeta.z;
+  let detachStrength = impMeta.w;
 
   // Allow impact to hit matching fighter (or loose clay if targetFighter < -0.5)
   let matchesOwner = abs(pFighter - targetFighter) < 0.25;
@@ -258,41 +259,42 @@ fn applyImpactToParticle(
   let rad = impPosRad.w;
   let zoneMatch = (targetZone < -0.5) || (abs(pZone - targetZone) < 0.25);
 
-  if (pState < 0.5 && d < rad * 1.85) {
+  if (pState < 0.5 && d < rad * 1.65) {
     let dir = normalize(impDirForce.xyz + vec3<f32>(0.0, 0.0001, 0.0));
+    let clumpHash = hash11(dot(floor(pPos * 9.0), vec3<f32>(1.7, 3.1, 5.3)) + floor(params.sim_dt_grav_time.z * 2.0));
     let jitter = vec3<f32>(
       hash11(f32(pi) * 1.17 + params.sim_dt_grav_time.z) - 0.5,
-      hash11(f32(pi) * 2.31 + params.sim_dt_grav_time.z) * 0.85,
+      hash11(f32(pi) * 2.31 + params.sim_dt_grav_time.z) * 0.65,
       hash11(f32(pi) * 3.73 + params.sim_dt_grav_time.z) - 0.5
     );
 
-    if (d < rad && (zoneMatch || d < rad * 0.65)) {
-      // Knock particle clean off the struck spot!
-      let detachChance = select(0.45, 0.88, zoneMatch);
-      if (hash11(f32(pi) * 5.13 + params.sim_dt_grav_time.z * 17.0) < detachChance) {
-        outVelState = vec4<f32>(dir * impDirForce.w + jitter * (impDirForce.w * 0.62) + vec3<f32>(0.0, 1.8, 0.0), 1.0);
-        outRestDmg.w = 1.0;
-      } else {
-        // Deep plastic dent right at impact crater
-        outRestDmg = vec4<f32>(pRest * 0.72 + vec3<f32>(dir.x * 0.07, -squashAmt * 0.09, dir.z * 0.05), min(1.0, pDmg + 0.55));
-        outVelState = vec4<f32>(pVel + dir * impDirForce.w * 0.35, 0.0);
-      }
+    if (detachStrength > 0.01 && d < rad * 0.80 && (zoneMatch || d < rad * 0.52) && clumpHash < detachStrength) {
+      // Tear off cohesive clay clump on hard charged punches / fatigued dents
+      let clumpVel = dir * (impDirForce.w * 0.55) + jitter * (impDirForce.w * 0.14) + vec3<f32>(0.0, 1.1, 0.0);
+      outVelState = vec4<f32>(clumpVel, 1.0);
+      outRestDmg.w = 1.0;
     } else {
-      // Penumbra permanent sculpting clay dent + squash bulge
-      let falloff = clamp(1.0 - (d - rad) / (rad * 0.85), 0.0, 1.0);
-      var newRest = pRest + vec3<f32>(dir.x * 0.045 * falloff, -squashAmt * 0.075 * falloff, dir.z * 0.03 * falloff);
-      if (squashAmt > 0.25) {
-        newRest.y *= (1.0 - squashAmt * 0.32 * falloff);
-        newRest.x *= (1.0 + squashAmt * 0.22 * falloff);
-        newRest.z *= (1.0 + squashAmt * 0.22 * falloff);
+      // Deep plasticine concave crater + raised displaced rim + downward sag on same-spot hits!
+      let crater = smoothstep(rad * 1.15, 0.0, d);
+      let rim = smoothstep(rad * 0.45, rad * 0.95, d) * smoothstep(rad * 1.60, rad * 1.0, d);
+      let tangentDir = normalize(toP - dir * dot(toP, dir) + vec3<f32>(0.0001, 0.001, 0.0001));
+      var newRest = pRest * (1.0 - 0.25 * crater);
+      newRest += vec3<f32>(dir.x * 0.045 * crater, -0.048 * crater * (0.45 + pDmg * 1.2) - squashAmt * 0.065 * crater, dir.z * 0.032 * crater);
+      newRest += tangentDir * (0.075 * rim);
+      if (squashAmt > 0.20) {
+        newRest.y *= (1.0 - squashAmt * 0.28 * crater);
+        newRest.x *= (1.0 + squashAmt * 0.20 * (crater + rim * 0.5));
+        newRest.z *= (1.0 + squashAmt * 0.20 * (crater + rim * 0.5));
       }
-      outRestDmg = vec4<f32>(newRest, min(1.0, pDmg + 0.35 * falloff));
+      let nextDmg = min(1.0, pDmg + (0.28 + 0.18 * pDmg) * crater + 0.10 * rim);
+      outRestDmg = vec4<f32>(newRest, nextDmg);
+      outVelState = vec4<f32>(pVel + dir * impDirForce.w * (0.26 * crater), 0.0);
     }
   } else if (pState >= 0.5 && d < rad * 2.2) {
-    // Blast loose floor clay puddles dramatically on impacts / Butt Slams!
-    let blastDir = normalize(toP + vec3<f32>(0.0, 0.55, 0.0));
+    // Displace loose floor clay puddles coherently on heavy ground impacts
+    let blastDir = normalize(toP + vec3<f32>(0.0, 0.45, 0.0));
     let fall = clamp(1.0 - d / (rad * 2.2), 0.0, 1.0);
-    outVelState = vec4<f32>(pVel + blastDir * impDirForce.w * 0.65 * fall, pState);
+    outVelState = vec4<f32>(pVel + blastDir * impDirForce.w * 0.42 * fall, pState);
   }
   return array<vec4<f32>, 3>(outVelState, outRestDmg, outRad);
 }
@@ -347,7 +349,7 @@ fn g2p_and_bones(@builtin(global_invocation_id) gid: vec3<u32>) {
   let bone = bones[boneIdx];
   let zoneId = bone.origin_zone.w;
 
-  var vel = mix(p.vel_state.xyz, gridV, select(0.92, 0.28, p.vel_state.w < 0.5));
+  var vel = mix(p.vel_state.xyz, gridV, select(0.94, 0.40, p.vel_state.w < 0.5));
   var state = p.vel_state.w;
   var rest = p.rest_bone.xyz;
   var dmg = p.color_dmg.w;
@@ -371,7 +373,7 @@ fn g2p_and_bones(@builtin(global_invocation_id) gid: vec3<u32>) {
   var pos = p.pos_mass.xyz;
 
   if (state < 0.5) {
-    // Bound clay particle: viscoelastic spring toward sculpted bone + Hold-to-Morph inflation + Butt-Slam squash!
+    // Bound clay particle: cohesive viscoelastic spring toward sculpted bone + Hold-to-Morph inflation + Butt-Slam squash!
     let morph = max(bone.axisX_morph.w, 0.55);
     let squash = clamp(bone.axisY_squash.w, 0.0, 0.72);
     let sx = morph * (1.0 + squash * 0.55);
@@ -391,8 +393,8 @@ fn g2p_and_bones(@builtin(global_invocation_id) gid: vec3<u32>) {
       pos = targetPos;
       vel = vec3<f32>(0.0);
     } else {
-      let springK = 360.0;
-      let dampC = 24.0;
+      let springK = 390.0;
+      let dampC = 28.0;
       vel += (diff * springK - vel * dampC) * dt;
       pos += vel * dt;
     }
@@ -444,7 +446,7 @@ fn g2p_and_bones(@builtin(global_invocation_id) gid: vec3<u32>) {
         vel.y = max(vel.y, 0.0) * -0.05;
         vel.x *= 0.82;
         vel.z *= 0.82;
-        radScale = mix(radScale, 1.24, 0.12); // squashed clay puddle on deck!
+        radScale = mix(radScale, 1.45, 0.14); // squashed cohesive clay puddle on deck!
       }
       let rDeck = length(pos.xz);
       if (rDeck > 8.15) {
@@ -582,17 +584,20 @@ export function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
     });
   }
 
-  function sampleUnitBall(rng) {
-    let x = 0, y = 0, z = 0;
-    for (let tries = 0; tries < 6; tries++) {
-      x = seededRand(rng) * 2 - 1;
-      y = seededRand(rng) * 2 - 1;
-      z = seededRand(rng) * 2 - 1;
-      if (x * x + y * y + z * z <= 1.0) break;
-    }
-    const rLen = Math.hypot(x, y, z) || 1;
-    const shellBias = 0.52 + 0.48 * Math.cbrt(seededRand(rng));
-    return [(x / rLen) * shellBias, (y / rLen) * shellBias, (z / rLen) * shellBias];
+  const GOLDEN_ANGLE = 2.399963229728653;
+
+  function sampleFibonacciVolume(idx, total) {
+    const t = (idx + 0.5) / Math.max(total, 1);
+    const y = 1.0 - 2.0 * t;
+    const sinTheta = Math.sqrt(Math.max(0, 1.0 - y * y));
+    const phi = idx * GOLDEN_ANGLE;
+    // Alternate outer skin shell (0.84..0.98) and cohesive core (0.42..0.72)
+    const shell = (idx % 3 === 0) ? (0.42 + 0.30 * ((idx % 5) / 4)) : (0.84 + 0.14 * ((idx % 4) / 3));
+    return [
+      Math.cos(phi) * sinTheta * shell,
+      y * shell,
+      Math.sin(phi) * sinTheta * shell,
+    ];
   }
 
   function resetParticles(p1Color, p2Color, p1Bones, p2Bones) {
@@ -636,37 +641,38 @@ export function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
           const pi = start + cursor;
           const off = pi * PARTICLE_FLOATS;
           let lx = 0, ly = 0, lz = 0;
-          let cr = baseCol[0] * (0.93 + seededRand(rng) * 0.14);
-          let cg = baseCol[1] * (0.93 + seededRand(rng) * 0.14);
-          let cb = baseCol[2] * (0.93 + seededRand(rng) * 0.14);
+          let cr = baseCol[0] * (0.97 + seededRand(rng) * 0.06);
+          let cg = baseCol[1] * (0.97 + seededRand(rng) * 0.06);
+          let cb = baseCol[2] * (0.97 + seededRand(rng) * 0.06);
 
           if (shape.kind === 'capsule' || shape.kind === 'forearm' || shape.kind === 'shin') {
-            // Stratified uniform length along bone + solid hemispherical joint caps (zero knee/elbow gaps!)
-            const t = ((k + seededRand(rng)) / segCount) * 2.0 - 1.0; // -1..+1
-            const ang = seededRand(rng) * Math.PI * 2;
-            const radFill = 0.38 + 0.62 * Math.sqrt(seededRand(rng));
-            let rad = shape.rx;
-            if (shape.kind === 'forearm' && t > 0.62) {
-              // Chunky sculpted clay martial fist at wrist end!
-              rad = shape.rx * 1.48;
-            } else if (shape.kind === 'shin' && t > 0.68) {
-              // Grounded clay foot pad at ankle end!
-              rad = shape.rx * 1.42;
+            // Stratified Golden-Angle cylindrical + rounded hemispherical joint caps
+            const t = ((k + 0.5) / segCount) * 2.0 - 1.0; // -1..+1
+            const ang = k * GOLDEN_ANGLE;
+            const radialLayer = (k % 3 === 0) ? 0.42 : (k % 3 === 1) ? 0.74 : 0.96;
+            const capFactor = Math.max(0, (Math.abs(t) - 0.68) / 0.32);
+            const capEnv = Math.sqrt(Math.max(0.18, 1.0 - capFactor * capFactor));
+            let rad = shape.rx * capEnv;
+            if (shape.kind === 'forearm' && t > 0.60) {
+              rad = shape.rx * 1.44 * Math.max(0.45, capEnv);
+            } else if (shape.kind === 'shin' && t > 0.66) {
+              rad = shape.rx * 1.38 * Math.max(0.48, capEnv);
             }
-            lx = Math.cos(ang) * rad * radFill;
-            lz = Math.sin(ang) * rad * radFill;
+            lx = Math.cos(ang) * rad * radialLayer;
+            lz = Math.sin(ang) * rad * radialLayer;
             ly = t * shape.ry;
           } else if (shape.kind === 'butt') {
-            // Sculpted stop-motion double-cheek clay butt!
-            const [ux, uy, uz] = sampleUnitBall(rng);
+            // Sculpted stop-motion double-cheek clay butt via Golden-Angle packing
+            const halfCheek = Math.max(1, Math.ceil(segCount / 2));
+            const [ux, uy, uz] = sampleFibonacciVolume(Math.floor(k / 2), halfCheek);
             const cheekSign = (k % 2 === 0) ? 1 : -1;
             lx = ux * shape.rx * 0.85 - 0.03 * facing;
             ly = uy * shape.ry;
             lz = uz * (shape.rz * 0.58) + cheekSign * 0.055;
-            cr = Math.min(1, cr * 1.05);
+            cr = Math.min(1, cr * 1.04);
             cg = Math.min(1, cg * 1.02);
           } else if (shape.kind === 'head') {
-            const [ux, uy, uz] = sampleUnitBall(rng);
+            const [ux, uy, uz] = sampleFibonacciVolume(k, segCount);
             lx = ux * shape.rx;
             ly = uy * shape.ry + 0.04;
             lz = uz * shape.rz;
@@ -679,8 +685,8 @@ export function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
               cr = bandCol[0]; cg = bandCol[1]; cb = bandCol[2];
             }
           } else {
-            // Torso core: tapered athletic clay chest/waist
-            const [ux, uy, uz] = sampleUnitBall(rng);
+            // Torso core: continuous tapered athletic clay chest/waist
+            const [ux, uy, uz] = sampleFibonacciVolume(k, segCount);
             const taper = 0.85 + (uy + 1.0) * 0.14;
             lx = ux * shape.rx * taper;
             ly = uy * shape.ry;
@@ -754,9 +760,9 @@ export function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
     device.queue.writeBuffer(bonesBuf, 0, boneCpuData);
   }
 
-  function triggerImpact({ pos, radius = 0.48, dir = [1, 0.3, 0], force = 6.5, targetFighter = 1, targetZone = -1, squash = 0.0 }) {
+  function triggerImpact({ pos, radius = 0.48, dir = [1, 0.3, 0], force = 6.5, targetFighter = 1, targetZone = -1, squash = 0.0, detachStrength = 0.0 }) {
     if (pendingImpacts.length >= 2) pendingImpacts.shift();
-    pendingImpacts.push({ pos, radius, dir, force, targetFighter, targetZone, squash });
+    pendingImpacts.push({ pos, radius, dir, force, targetFighter, targetZone, squash, detachStrength });
   }
 
   function setAbsorbState(fighterSlot, { active, pos, radius = 2.8, targetBone = 3, targetZone = 3, strength = 11.5 }) {
@@ -801,7 +807,7 @@ export function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
     if (imp0) {
       paramsF32[12] = imp0.pos[0]; paramsF32[13] = imp0.pos[1]; paramsF32[14] = imp0.pos[2]; paramsF32[15] = imp0.radius;
       paramsF32[16] = imp0.dir[0]; paramsF32[17] = imp0.dir[1]; paramsF32[18] = imp0.dir[2]; paramsF32[19] = imp0.force;
-      paramsF32[20] = imp0.targetFighter; paramsF32[21] = imp0.targetZone; paramsF32[22] = imp0.squash; paramsF32[23] = 0;
+      paramsF32[20] = imp0.targetFighter; paramsF32[21] = imp0.targetZone; paramsF32[22] = imp0.squash; paramsF32[23] = imp0.detachStrength || 0;
     } else {
       paramsF32.fill(0, 12, 24);
     }
@@ -810,7 +816,7 @@ export function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
     if (imp1) {
       paramsF32[24] = imp1.pos[0]; paramsF32[25] = imp1.pos[1]; paramsF32[26] = imp1.pos[2]; paramsF32[27] = imp1.radius;
       paramsF32[28] = imp1.dir[0]; paramsF32[29] = imp1.dir[1]; paramsF32[30] = imp1.dir[2]; paramsF32[31] = imp1.force;
-      paramsF32[32] = imp1.targetFighter; paramsF32[33] = imp1.targetZone; paramsF32[34] = imp1.squash; paramsF32[35] = 0;
+      paramsF32[32] = imp1.targetFighter; paramsF32[33] = imp1.targetZone; paramsF32[34] = imp1.squash; paramsF32[35] = imp1.detachStrength || 0;
     } else {
       paramsF32.fill(0, 24, 36);
     }

@@ -55,7 +55,7 @@ export async function createGpuContext(canvas) {
 
   const isFallback =
     Boolean(adapter.isFallbackAdapter) ||
-    /swiftshader|llvmpipe|software/i.test(
+    /swiftshader|llvmpipe|lavapipe|software/i.test(
       `${adapter.info?.vendor || ''} ${adapter.info?.architecture || ''} ${adapter.info?.description || ''}`
     );
 

@@ -40,6 +40,8 @@ function createLimbMap() {
       mass: 100,
       intact: true,
       dents: 0,
+      dentSag: 0,
+      sameSpotStreak: 0,
       morphScale: 1.0,
       squash: 0,
       patchworkCount: 0,
@@ -59,6 +61,7 @@ function createFighterState(slot, archetypeId) {
     vel: [0, 0, 0],
     facing: slot === 0 ? 1 : -1,
     limbs: createLimbMap(),
+    lastDentedZone: null,
     // Core integrity mirrors overall structural clay health (0..1000 display scale for familiar HUD clarity)
     hp: 1000,
     maxHp: 1000,
@@ -303,10 +306,10 @@ export function createClayCombatEngine(events = {}) {
     return bestZone;
   }
 
-  function applyHit(attacker, defender, move, hitPos) {
+  function applyHit(attacker, defender, move, hitPos, overrideZone = null) {
     const archA = getArchetype(attacker.archetypeId);
     const dmgScale = archA.powerMult;
-    const targetZone = selectHitZone(attacker, defender, move, hitPos);
+    const targetZone = overrideZone && defender.limbs[overrideZone] ? overrideZone : selectHitZone(attacker, defender, move, hitPos);
 
     // 1. Perfect Parry Check!
     if (defender.parryWindowFrames > 0) {
@@ -353,9 +356,15 @@ export function createClayCombatEngine(events = {}) {
 
     // 3. Direct Localized Clay Impact!!
     const limbObj = defender.limbs[targetZone];
-    const limbLoss = Math.round(move.limbDamage * dmgScale);
-    const coreLoss = Math.round(move.coreDamage * dmgScale);
     const prevIntact = limbObj.intact;
+    const prevDents = limbObj.dents;
+    const isSameSpot = defender.lastDentedZone === targetZone && prevDents >= 0.15;
+    defender.lastDentedZone = targetZone;
+    limbObj.sameSpotStreak = isSameSpot ? (limbObj.sameSpotStreak + 1) : 1;
+
+    const dentFatigue = (move.charged ? 1.0 : 0.58) + prevDents * 0.90 + (isSameSpot ? 0.22 : 0);
+    const limbLoss = Math.round(move.limbDamage * dmgScale * dentFatigue);
+    const coreLoss = Math.round(move.coreDamage * dmgScale * (move.charged ? 1.0 : 0.65 + prevDents * 0.55));
     triggerOzzHitFlinch(defender, targetZone, attacker.facing, move.charged ? 1.35 : 0.85);
 
     // In showcase mode, allow dramatic limb loss & regrowth without killing fighters permanently!
@@ -370,16 +379,20 @@ export function createClayCombatEngine(events = {}) {
       limbObj.mass = Math.max(0, limbObj.mass - limbLoss);
     }
     defender.limbs.core.mass = Math.max(minCore, defender.limbs.core.mass - coreLoss);
-    limbObj.dents = clamp(limbObj.dents + (move.charged ? 0.45 : 0.22), 0, 1);
 
-    // Knock clay particles onto arena floor pool (can be vacuumed up later for patchwork regrowth!)
-    looseClayPool = Math.min(400, looseClayPool + limbLoss * 0.75 + coreLoss * 0.45);
-    recastNav.recordClayDrop(hitPos[0], (limbLoss * 0.75 + coreLoss * 0.45) * 0.12);
+    // Accumulate localized denting & downward clay slump; same-spot hits cave inward!
+    const dentGain = (move.charged ? 0.42 : 0.24) + (isSameSpot ? 0.10 : 0);
+    limbObj.dents = clamp(prevDents + dentGain, 0, 1);
+    limbObj.dentSag = clamp((limbObj.dentSag || 0) + (isSameSpot ? 0.16 : 0.06) + (move.charged ? 0.14 : 0), 0, 0.65);
+    limbObj.squash = clamp(limbObj.squash + Math.max(move.squash, 0.14 + prevDents * 0.16), 0, 0.75);
 
-    // Physical Clay Squash (huge on Sumo Butt Slam & Bowling-Ball Headbutt!)
-    if (move.squash > 0.25) {
+    const isHardPunch = Boolean(move.charged || move.impactForce >= 9.5);
+    const dentCollapsed = !move.launches && ((isSameSpot && limbObj.dents >= 0.65 && limbObj.sameSpotStreak >= 2) || prevDents >= 0.72);
+
+    if (dentCollapsed) {
+      defender.bodySquash = clamp(defender.bodySquash + 0.38, 0, 0.75);
+    } else if (move.squash > 0.25) {
       defender.bodySquash = clamp(defender.bodySquash + move.squash * 0.9, 0, 0.72);
-      limbObj.squash = clamp(limbObj.squash + move.squash, 0, 0.75);
     }
 
     // Check Localized Limb Detachment!
@@ -420,17 +433,35 @@ export function createClayCombatEngine(events = {}) {
       }
     }
 
+    // Only knock clay onto the floor on hard punches, heavily fatigued spots, or full limb detachment!
+    const clayShearedOff = isHardPunch || dentCollapsed || prevDents >= 0.72 || severedLimb !== null;
+    if (clayShearedOff) {
+      const dropAmt = limbLoss * 0.75 + coreLoss * 0.45;
+      looseClayPool = Math.min(400, looseClayPool + dropAmt);
+      recastNav.recordClayDrop(hitPos[0], dropAmt * 0.12);
+    }
+    const detachStrength = severedLimb
+      ? 0.60
+      : isHardPunch
+        ? clamp(0.24 + prevDents * 0.24, 0.24, 0.48)
+        : clayShearedOff
+          ? 0.22
+          : 0.0;
+
     syncHpFromLimbs(defender);
 
     // Stun, Knockback, Launch, Combo & Ki
-    defender.hitstunFrames = move.hitstun;
+    defender.hitstunFrames = dentCollapsed ? Math.max(move.hitstun, 30) : move.hitstun;
     defender.moveId = null;
     defender.activeHitbox = null;
     defender.chargingLimb = null;
     defender.chargeRatio = 0;
     defender.isAbsorbing = false;
     defender.animFrame = 0;
-    defender.animState = move.launches ? 'launched' : 'hitstun';
+    defender.animState = dentCollapsed ? 'knockdown' : move.launches ? 'launched' : 'hitstun';
+    if (dentCollapsed) {
+      events.onCallout?.({ slot: attacker.id, text: 'DENT CAVED IN!', subtext: 'SAME SPOT COLLAPSED', kind: 'crush' });
+    }
     defender.vel[0] = attacker.facing * move.knockback[0];
     if (move.knockback[1] > 0) {
       defender.vel[1] = Math.max(defender.vel[1], move.knockback[1]);
@@ -469,6 +500,12 @@ export function createClayCombatEngine(events = {}) {
       impactForce: move.impactForce,
       squash: move.squash,
       severedLimb,
+      clayShearedOff,
+      detachStrength,
+      dentCollapsed,
+      dentDepth: limbObj.dents,
+      dentSag: limbObj.dentSag,
+      sameSpotStreak: limbObj.sameSpotStreak,
       attackerColor: attacker.clayRgb,
       defenderColor: defender.clayRgb,
       isButtSlam: move.limb === 'butt' && move.charged,
@@ -541,6 +578,7 @@ export function createClayCombatEngine(events = {}) {
         l.morphScale += (1.0 - l.morphScale) * clamp(dt * 10, 0, 1);
       }
       l.squash = Math.max(0, l.squash - dt * 0.9);
+      l.dentSag = Math.max(0, (l.dentSag || 0) - dt * 0.035);
     }
 
     if (f.hitstopFrames > 0) {
@@ -618,6 +656,7 @@ export function createClayCombatEngine(events = {}) {
             const wasBroken = !tgt.intact;
             tgt.mass = clamp(tgt.mass + pull * 1.15, 0, 100);
             tgt.dents = Math.max(0, tgt.dents - dt * 0.5);
+            tgt.dentSag = Math.max(0, (tgt.dentSag || 0) - dt * 0.55);
             tgt.patchworkCount += pull * 0.1;
             if (wasBroken && tgt.mass >= 35) {
               tgt.intact = true;
@@ -935,6 +974,17 @@ export function createClayCombatEngine(events = {}) {
     const f = fighters[slot];
     const opp = fighters[1 - slot];
     if (!f || !opp) return false;
+    if (action === 'hitSpot') {
+      const zone = opts.zone || opts.limb || 'lArm';
+      const move = resolveMoveForLimb(opts.attackerLimb || 'lArm', { charged: Boolean(opts.charged), isGrounded: true });
+      const jointKey = zone === 'lArm' ? 'handL' : zone === 'rArm' ? 'handR' : zone === 'head' ? 'head' : zone === 'butt' ? 'butt' : 'chest';
+      const jointPos = f.joints?.[jointKey];
+      const hitPos = jointPos ? [...jointPos] : [f.pos[0], 1.05, 0];
+      f.isGuarding = false;
+      f.parryWindowFrames = 0;
+      applyHit(opp, f, move, hitPos, zone);
+      return true;
+    }
     if (action === 'sever' && opts.limb && f.limbs[opts.limb]) {
       f.limbs[opts.limb].mass = 0;
       f.limbs[opts.limb].intact = false;

@@ -889,7 +889,7 @@ function transformModule(moduleId, src) {
   return { deps, code: transformedBody };
 }
 
-function collectModules(entryId) {
+function collectModules(entryIds) {
   const modules = new Map(); // id -> { id, deps, code }
   const order = [];
   const visiting = new Set();
@@ -922,7 +922,9 @@ function collectModules(entryId) {
     order.push(modId);
   }
 
-  visit(entryId);
+  for (const rootId of Array.isArray(entryIds) ? entryIds : [entryIds]) {
+    visit(rootId);
+  }
   return { modules, order };
 }
 
@@ -954,7 +956,7 @@ function build() {
   }
   const cssContent = fs.readFileSync(cssPath, 'utf8');
 
-  const { modules, order } = collectModules(ENTRY_MODULE);
+  const { modules, order } = collectModules([ENTRY_MODULE, 'src/gameBoot.js']);
 
   const registryBlocks = order.map((id) => {
     const mod = modules.get(id);
@@ -981,6 +983,7 @@ function __require(id) {
   factory(__require, module.exports, module);
   return module.exports;
 }
+window.__KURO_BUNDLE_REQUIRE__ = __require;
 `;
 
   const rawBundle = `(() => {\n${runtimePrelude}\n${registryBlocks.join('\n\n')}\n\n__require(${JSON.stringify(ENTRY_MODULE)});\n})();\n`;

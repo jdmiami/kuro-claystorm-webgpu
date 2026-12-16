@@ -17,6 +17,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createCloudHost } from './cloud-host.mjs';
+import { handleGpuAiApiRequest } from './gpuaiProvisioner.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..', '..');
@@ -38,7 +39,7 @@ const MIME_TYPES = {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, X-GPUAI-Key',
 };
 
 const ALLOWED_CMD_ACTIONS = new Set([
@@ -658,6 +659,11 @@ const server = http.createServer(async (req, res) => {
       players: [...r.players.values()],
     }));
     sendJsonResponse(res, 200, { rooms: list });
+    return;
+  }
+
+  if (urlPath === '/api/gpuai') {
+    await handleGpuAiApiRequest(req, res);
     return;
   }
 

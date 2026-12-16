@@ -281,6 +281,48 @@ export function createEffekseerVfxRenderer(gpu) {
     totalEmitted += 1;
   }
 
+  function emitDent({ pos = [0, 1.1, 0], dir = [1, 0, 0], dentDepth = 0.3, collapsed = false, color = [1.4, 1.15, 0.9] } = {}) {
+    const dx = dir[0] || 0.35;
+    pushRing({
+      x: pos[0],
+      y: Math.max(0.18, pos[1]),
+      z: pos[2] + 0.08,
+      nx: dx * 0.28,
+      ny: collapsed ? 0.65 : 0.14,
+      nz: 1.0,
+      startR: 0.12,
+      endR: collapsed ? 1.35 : 0.68 + dentDepth * 0.28,
+      maxLife: collapsed ? 0.30 : 0.18,
+      r: collapsed ? 2.4 : color[0],
+      g: collapsed ? 1.35 : color[1],
+      b: collapsed ? 0.55 : color[2],
+      a: collapsed ? 0.92 : 0.58,
+      additive: collapsed ? 0.85 : 0.45,
+    });
+    if (collapsed) {
+      const count = activeEfficiency ? 2 : 4;
+      for (let i = 0; i < count; i++) {
+        pushParticle({
+          x: pos[0] + (Math.random() - 0.5) * 0.12,
+          y: Math.max(0.12, pos[1]),
+          z: pos[2] + 0.06,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: 0.8 + Math.random() * 1.8,
+          vz: (Math.random() - 0.5) * 2.2,
+          maxLife: 0.24,
+          size: 0.072,
+          stretch: 1.2,
+          r: color[0],
+          g: color[1],
+          b: color[2],
+          a: 0.85,
+          mode: 3,
+          additive: 0.25,
+        });
+      }
+    }
+  }
+
   function emitHit({ pos = [0, 1.1, 0], dir = [1, 0, 0], heavy = false, color = [2.6, 1.45, 0.48] } = {}) {
     const count = activeEfficiency ? (heavy ? 10 : 5) : (heavy ? 24 : 12);
     const speedBase = heavy ? 7.8 : 5.4;
@@ -976,6 +1018,7 @@ export function createEffekseerVfxRenderer(gpu) {
   }
 
   return {
+    emitDent,
     emitHit,
     emitParry,
     emitBlock,

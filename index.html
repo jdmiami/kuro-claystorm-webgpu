@@ -12,7 +12,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="src/styles/main.css">
 </head>
-<body data-screen="title">
+<body data-screen="intro">
   <!-- Full-viewport Native WebGPU 3D Canvas -->
   <canvas id="game-canvas" aria-label="KURO: CLAYSTORM 3D WebGPU Arena"></canvas>
 
@@ -24,6 +24,86 @@
     <h1 class="clay-heading">WebGPU Required</h1>
     <p id="webgpu-error-msg">KURO: CLAYSTORM runs GPU MLS-MPM clay particle physics and NVIDIA TinyNeDO v3 neural cloth directly on WebGPU.</p>
     <p class="clay-muted">Open in Chrome 113+, Edge 113+, or Safari 18+ over localhost or HTTPS.</p>
+  </section>
+
+  <!-- Zero-Graphics Pre-Boot Intro Screen (Loads zero WebGPU / shaders until selected) -->
+  <section id="intro-gate" class="intro-gate" aria-label="Choose Cloud GPU or Browser GPU">
+    <div class="intro-shell">
+      <div class="intro-header">
+        <span class="intro-kicker">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>KURO: CLAYSTORM · ENGINE LAUNCHER</span>
+        </span>
+        <h1 class="intro-title">Choose Your Engine Before Booting</h1>
+        <p class="intro-subtitle">
+          No WebGPU shaders or clay physics are loaded yet. Power on a remote RTX Cloud GPU (turns on automatically for you) or launch straight on your browser GPU.
+        </p>
+      </div>
+
+      <div class="intro-grid">
+        <article class="intro-card intro-card-cloud" aria-labelledby="intro-cloud-heading">
+          <div class="intro-card-top">
+            <span class="intro-card-label">Option A · Remote RTX Host</span>
+            <span id="intro-cloud-status-badge" class="intro-status-badge" data-state="checking">Checking Cloud GPU…</span>
+          </div>
+          <h2 id="intro-cloud-heading" class="intro-card-title">Cloud GPU Server (GPU.ai)</h2>
+          <p id="intro-cloud-status-text" class="intro-card-desc">
+            Boots a dedicated NVIDIA RTX container running Ultra WebGPU + NeDO cloth &amp; streams smooth video straight to any phone or laptop with zero local GPU load.
+          </p>
+
+          <div class="intro-hours-row" role="group" aria-label="Cloud GPU auto-stop timer">
+            <span class="intro-hours-label">Auto-Stop:</span>
+            <button id="btn-intro-hours-1" class="clay-pill-btn intro-hours-pill" type="button" data-hours="1" aria-pressed="false">1h Max</button>
+            <button id="btn-intro-hours-2" class="clay-pill-btn intro-hours-pill" type="button" data-hours="2" aria-pressed="true">2h Max</button>
+          </div>
+
+          <div id="intro-gpuai-key-wrap" class="intro-key-wrap" hidden>
+            <label class="intro-hours-label" for="input-gpuai-key">GPU.ai API Key</label>
+            <input id="input-gpuai-key" class="intro-key-input" type="password" autocomplete="off" placeholder="Paste GPU.ai API key if not saved on server">
+          </div>
+
+          <div id="intro-cloud-creds" class="intro-creds" hidden></div>
+          <pre id="intro-cloud-log" class="intro-cloud-log" hidden></pre>
+
+          <div class="intro-actions">
+            <button id="btn-intro-cloud-power" class="clay-btn clay-btn-cloud" type="button">
+              <span class="btn-kicker">RTX A4000 / L4 · ULTRA CLAY + 60FPS STREAM</span>
+              <span class="btn-main">☁️ Turn On Cloud GPU &amp; Play</span>
+            </button>
+            <a id="btn-intro-cloud-enter" class="clay-btn clay-btn-jade" href="cloud.html" hidden>
+              <span class="btn-kicker">REMOTE CONTAINER READY</span>
+              <span class="btn-main">🚀 Enter Cloud GPU Arena →</span>
+            </a>
+            <div class="intro-subrow">
+              <button id="btn-intro-cloud-stop" class="clay-pill-btn" type="button" hidden>⏹ Turn Off Cloud GPU</button>
+              <a id="btn-intro-cloud-client" class="clay-pill-btn" href="cloud.html">Direct Room Client →</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="intro-card" aria-labelledby="intro-local-heading">
+          <div class="intro-card-top">
+            <span class="intro-card-label">Option B · On-Device WebGPU</span>
+            <span class="intro-status-badge" data-state="ready">Instant · $0.00/hr</span>
+          </div>
+          <h2 id="intro-local-heading" class="intro-card-title">Browser GPU (No Remote Server)</h2>
+          <p class="intro-card-desc">
+            Loads cohesive MLS-MPM clay physics &amp; NeDO cloth right inside your browser. Pick <strong>Full Efficiency</strong> for iPhone 14 Pro Max / battery play or <strong>Full WebGPU</strong> for full resolution &amp; SSAO lighting.
+          </p>
+
+          <div class="intro-actions">
+            <button id="btn-intro-efficiency" class="clay-btn clay-btn-jade" type="button">
+              <span class="btn-kicker">60FPS BATTERY &amp; IPHONE OPTIMAL</span>
+              <span class="btn-main">⚡ Browser GPU — Full Efficiency</span>
+            </button>
+            <button id="btn-intro-local" class="clay-btn clay-btn-primary" type="button">
+              <span class="btn-kicker">FULL HDR · SSAO · BLOBBY CLAY</span>
+              <span class="btn-main">🎮 Browser GPU — Full WebGPU</span>
+            </button>
+          </div>
+        </article>
+      </div>
+    </div>
   </section>
 
   <!-- Compact Persistent Top HUD Bar (< 10% viewport height) -->

@@ -486,12 +486,15 @@ export function evaluateClaySkeleton(fighter, time) {
   // Build 12 BoneTransform descriptors for the WebGPU MLS-MPM clay particle shader!
   const sqBody = fighter.bodySquash || 0;
   const mkBone = (a, b, limbKey, extraMorph = 1.0, extraSquash = 0.0) => {
-    const basis = makeBasisFromSegment(a, b);
     const l = limbs[limbKey];
+    const sag = (l?.dentSag ?? 0) * 0.13;
+    const sa = sag > 0.001 ? [a[0], Math.max(0.04, a[1] - sag), a[2]] : a;
+    const sb = sag > 0.001 ? [b[0], Math.max(0.04, b[1] - sag), b[2]] : b;
+    const basis = makeBasisFromSegment(sa, sb);
     return {
       ...basis,
       morphScale: (l?.morphScale ?? 1.0) * extraMorph,
-      squash: clamp((l?.squash ?? 0) + sqBody + extraSquash, 0, 0.75),
+      squash: clamp((l?.squash ?? 0) + (l?.dents ?? 0) * 0.16 + sqBody + extraSquash, 0, 0.75),
       intact: l ? Boolean(l.intact) : true,
     };
   };

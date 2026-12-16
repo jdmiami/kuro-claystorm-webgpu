@@ -1913,3 +1913,317 @@ body[data-cloud-host="1"] #btn-cloud-arena {
 }
 
 
+
+/* ==========================================================================
+   Zero-Graphics Intro Launcher & Cloud GPU Power Switch
+   ========================================================================== */
+body[data-screen="intro"] #game-canvas,
+body[data-screen="intro"] #hud-topbar,
+body[data-screen="intro"] #title-overlay {
+  display: none !important;
+}
+
+body:not([data-screen="intro"]) #intro-gate,
+#intro-gate[hidden] {
+  display: none !important;
+}
+
+.intro-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding:
+    max(14px, var(--safe-top))
+    max(14px, var(--safe-right))
+    max(18px, var(--safe-bottom))
+    max(14px, var(--safe-left));
+  background:
+    radial-gradient(120% 90% at 15% 10%, rgba(224, 102, 71, 0.19), transparent 55%),
+    radial-gradient(95% 85% at 88% 82%, rgba(62, 166, 138, 0.16), transparent 52%),
+    linear-gradient(160deg, #211b17 0%, #171210 55%, #110d0b 100%);
+}
+
+.intro-shell {
+  width: min(960px, 100%);
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.intro-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.intro-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--clay-radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--clay-cream);
+  background: rgba(54, 44, 38, 0.85);
+  box-shadow: var(--clay-shadow-sm);
+}
+
+.intro-title {
+  margin: 0;
+  font-size: clamp(26px, 5.2vw, 44px);
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  color: var(--clay-cream);
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.intro-subtitle {
+  margin: 0;
+  max-width: 660px;
+  font-size: clamp(13px, 2vw, 15px);
+  line-height: 1.45;
+  color: var(--clay-cream-muted, #cbbba8);
+}
+
+.intro-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.intro-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 28px;
+  background: linear-gradient(155deg, #322822, #231b17);
+  box-shadow: var(--clay-shadow);
+  border: 1px solid rgba(246, 239, 228, 0.09);
+  min-width: 0;
+}
+
+.intro-card-cloud {
+  background: linear-gradient(155deg, #25363d, #192429);
+  border-color: rgba(114, 206, 230, 0.2);
+}
+
+.intro-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.intro-card-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(246, 239, 228, 0.72);
+}
+
+.intro-status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 4px 11px;
+  border-radius: var(--clay-radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: rgba(24, 19, 16, 0.68);
+  color: var(--clay-cream);
+  box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.intro-status-badge[data-state="ready"] {
+  background: linear-gradient(155deg, var(--clay-jade), var(--clay-jade-dk));
+}
+
+.intro-status-badge[data-state="starting"],
+.intro-status-badge[data-state="booting"] {
+  background: linear-gradient(155deg, #d79a39, #8d5c16);
+}
+
+.intro-status-badge[data-state="error"],
+.intro-status-badge[data-state="unconfigured"] {
+  background: linear-gradient(155deg, #c95843, #7c2d20);
+}
+
+.intro-card-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--clay-cream);
+}
+
+.intro-card-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(246, 239, 228, 0.8);
+}
+
+.intro-hours-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.intro-hours-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(246, 239, 228, 0.68);
+}
+
+.intro-hours-pill {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+}
+
+.intro-key-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.intro-key-wrap[hidden] {
+  display: none !important;
+}
+
+.intro-key-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(246, 239, 228, 0.18);
+  background: rgba(18, 14, 12, 0.72);
+  color: var(--clay-cream);
+  font: inherit;
+  font-size: 13px;
+}
+
+.intro-creds,
+.intro-cloud-log {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: rgba(12, 10, 9, 0.62);
+  color: #cbe7ef;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 82px;
+  overflow-y: auto;
+}
+
+.intro-creds[hidden],
+.intro-cloud-log[hidden] {
+  display: none !important;
+}
+
+.intro-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intro-actions .clay-btn,
+.intro-actions .clay-pill-btn {
+  min-height: 48px;
+  width: 100%;
+  text-align: center;
+}
+
+.intro-actions [hidden] {
+  display: none !important;
+}
+
+.intro-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.intro-subrow > * {
+  flex: 1 1 130px;
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  .intro-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .intro-gate {
+    align-items: flex-start;
+  }
+
+  .intro-card {
+    padding: 15px 16px;
+    border-radius: 22px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .intro-gate {
+    align-items: flex-start;
+    padding-top: max(10px, var(--safe-top));
+    padding-bottom: max(12px, var(--safe-bottom));
+  }
+
+  .intro-shell {
+    gap: 10px;
+  }
+
+  .intro-header {
+    gap: 4px;
+  }
+
+  .intro-title {
+    font-size: clamp(20px, 3.6vw, 28px);
+  }
+
+  .intro-subtitle {
+    font-size: 12px;
+  }
+
+  .intro-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .intro-card {
+    padding: 12px 14px;
+    gap: 8px;
+    border-radius: 20px;
+  }
+
+  .intro-actions .clay-btn {
+    padding: 10px 12px;
+  }
+}

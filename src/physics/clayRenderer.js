@@ -101,7 +101,7 @@ struct SplatFSOut {
 fn fs_clay_splat(in: SplatVSOut) -> SplatFSOut {
   let r2 = dot(in.quadUV, in.quadUV);
   if (r2 > 1.0) { discard; }
-  let nz = sqrt(max(1.0 - r2, 0.0001));
+  let nz = sqrt(max(1.0 - r2, 0.0001)) * (1.0 - 0.24 * r2 * r2);
   let sphereViewPos = in.viewCenter + vec3<f32>(in.quadUV.x * in.pInfo.x, in.quadUV.y * in.pInfo.x, nz * in.pInfo.x);
   let clip = cam.proj * vec4<f32>(sphereViewPos, 1.0);
   let ndcZ = clamp(clip.z / clip.w, 0.0001, 0.9999);
@@ -161,7 +161,7 @@ fn fs_smooth(in: VSOut) -> SmoothOut {
   let z0 = centerD.x;
   let rad = i32(round(sm.dir_invSize.z));
   let invRange = 1.0 / max(sm.dir_invSize.w, 0.02);
-  let invSpatial = 1.0 / max(f32(rad) * 0.65, 1.0);
+  let invSpatial = 1.0 / max(f32(rad) * 0.62, 1.0);
 
   var sumZ = z0;
   var sumDent = centerD.z;
@@ -274,12 +274,11 @@ fn clayVoronoi3D(p: vec3<f32>) -> vec2<f32> {
 }
 
 fn clayThumbprint(wp: vec3<f32>) -> vec3<f32> {
-  // Material Maker style domain-warped fingerprint whorls + carved sculptor tool facets
-  let warp = sin(wp.y * 16.0 + wp.z * 14.0) * 0.25;
-  let swirls = sin((wp.x + warp) * 48.0 + sin(wp.y * 36.0 - wp.z * 28.0) * 2.4) * 0.5;
-  let tool = sin((wp.y * 30.0 - wp.x * 21.0) + hash3(floor(wp * 12.0)) * 3.14) * 0.5;
-  let dimple = hash3(floor(wp * 26.0)) - 0.5;
-  return vec3<f32>(swirls * 0.075 + dimple * 0.045, tool * 0.07, (swirls - tool) * 0.058);
+  // Smooth C1-continuous sculptor contour sweeps with subtle plasticine sheen (zero block artifacts)
+  let warp = sin(wp.y * 9.5 + wp.z * 8.0) * 0.18;
+  let swirls = sin((wp.x + warp) * 26.0 + sin(wp.y * 19.0 - wp.z * 16.0) * 1.4);
+  let tool = sin(wp.y * 17.5 - wp.x * 13.0 + cos(wp.z * 14.0) * 0.9);
+  return vec3<f32>(swirls * 0.018, tool * 0.015, (swirls - tool) * 0.012);
 }
 
 fn sampleShadow(wp: vec3<f32>, N: vec3<f32>) -> f32 {
@@ -302,27 +301,28 @@ fn fs_shade(in: VSOut) -> ShadeOut {
   if (dC.y < 0.5) { discard; }
 
   let px = sh.screenInv.xy;
+  let stepPx = px * 1.85;
   let zC = dC.x;
   let vC = viewPosFromLinearDepth(in.uv, zC);
 
-  let dR = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv + vec2<f32>(px.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
-  let dL = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv - vec2<f32>(px.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
-  let dU = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv - vec2<f32>(0.0, px.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
-  let dD = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv + vec2<f32>(0.0, px.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
+  let dR = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv + vec2<f32>(stepPx.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
+  let dL = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv - vec2<f32>(stepPx.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
+  let dU = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv - vec2<f32>(0.0, stepPx.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
+  let dD = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv + vec2<f32>(0.0, stepPx.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
 
-  // Pick continuous neighbor side to keep crisp blobby outer edges without black haloing
+  // Pick continuous neighbor side to keep silky-smooth continuous blobby surfaces
   var dxV = vec3<f32>(0.02, 0.0, 0.0);
-  if (dR.y > 0.5 && abs(dR.x - zC) < 0.35) {
-    dxV = viewPosFromLinearDepth(in.uv + vec2<f32>(px.x, 0.0), dR.x) - vC;
-  } else if (dL.y > 0.5 && abs(dL.x - zC) < 0.35) {
-    dxV = vC - viewPosFromLinearDepth(in.uv - vec2<f32>(px.x, 0.0), dL.x);
+  if (dR.y > 0.5 && abs(dR.x - zC) < 0.38) {
+    dxV = viewPosFromLinearDepth(in.uv + vec2<f32>(stepPx.x, 0.0), dR.x) - vC;
+  } else if (dL.y > 0.5 && abs(dL.x - zC) < 0.38) {
+    dxV = vC - viewPosFromLinearDepth(in.uv - vec2<f32>(stepPx.x, 0.0), dL.x);
   }
 
   var dyV = vec3<f32>(0.0, 0.02, 0.0);
-  if (dU.y > 0.5 && abs(dU.x - zC) < 0.35) {
-    dyV = viewPosFromLinearDepth(in.uv - vec2<f32>(0.0, px.y), dU.x) - vC;
-  } else if (dD.y > 0.5 && abs(dD.x - zC) < 0.35) {
-    dyV = vC - viewPosFromLinearDepth(in.uv + vec2<f32>(0.0, px.y), dD.x);
+  if (dU.y > 0.5 && abs(dU.x - zC) < 0.38) {
+    dyV = viewPosFromLinearDepth(in.uv - vec2<f32>(0.0, stepPx.y), dU.x) - vC;
+  } else if (dD.y > 0.5 && abs(dD.x - zC) < 0.38) {
+    dyV = vC - viewPosFromLinearDepth(in.uv + vec2<f32>(0.0, stepPx.y), dD.x);
   }
 
   var nView = cross(dxV, dyV);
@@ -334,11 +334,11 @@ fn fs_shade(in: VSOut) -> ShadeOut {
   let rotInv = mat3x3<f32>(sh.invView[0].xyz, sh.invView[1].xyz, sh.invView[2].xyz);
   let dent = clamp(dC.z, 0.0, 1.0);
   let isLoose = dC.w > 0.5;
-  let vor = clayVoronoi3D(worldPos * 9.5);
-  let crackMask = smoothstep(0.095, 0.014, vor.y) * smoothstep(0.10, 0.62, dent);
+  let vor = clayVoronoi3D(worldPos * 8.5);
+  let crackMask = smoothstep(0.085, 0.014, vor.y) * smoothstep(0.45, 0.85, dent);
 
   var N = normalize(rotInv * nView);
-  N = normalize(N + clayThumbprint(worldPos) + vec3<f32>(0.0, -crackMask * 0.22, 0.0));
+  N = normalize(N + clayThumbprint(worldPos) + vec3<f32>(0.0, -crackMask * 0.18, 0.0));
 
   let V = normalize(sh.eyePos_time.xyz - worldPos);
   let L = normalize(sh.sunDir_pad.xyz);
@@ -351,20 +351,21 @@ fn fs_shade(in: VSOut) -> ShadeOut {
   var albedo = colSample.rgb;
   let morphGlow = colSample.a;
 
-  // Freshly dented or fractured clay darkens along Voronoi cracks + turns damper & glossier inside craters
-  albedo = mix(albedo, albedo * vec3<f32>(0.74, 0.65, 0.60), dent * 0.52);
-  albedo = mix(albedo, albedo * 0.32 + vec3<f32>(0.08, 0.025, 0.015), crackMask * 0.82);
+  // Dented areas compress into darker satin clay craters; heavy repeating hits open hairline fracture seams
+  let dentPocket = smoothstep(0.08, 0.65, dent);
+  albedo = mix(albedo, albedo * vec3<f32>(0.72, 0.62, 0.56), dentPocket * 0.55);
+  albedo = mix(albedo, albedo * 0.35 + vec3<f32>(0.07, 0.025, 0.015), crackMask * 0.78);
 
   // Stop-motion warm wax/plasticine wrap diffuse + controlled subsurface scattering
-  let wrapDiff = clamp((NdotL + 0.34) / 1.34, 0.0, 1.0);
+  let wrapDiff = clamp((NdotL + 0.36) / 1.36, 0.0, 1.0);
   let sss = pow(clamp(1.0 - NdotV, 0.0, 1.0), 2.3) * (0.28 + 0.72 * clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0));
-  let rough = mix(0.62, 0.20, clamp(dent * 0.72 + crackMask * 0.25 + select(0.0, 0.16, isLoose), 0.0, 1.0));
-  let specPow = mix(18.0, 64.0, 1.0 - rough);
-  let spec = pow(max(dot(N, H), 0.0), specPow) * mix(0.14, 0.48, 1.0 - rough) * shadow;
+  let rough = mix(0.48, 0.22, clamp(dent * 0.68 + crackMask * 0.25 + select(0.0, 0.14, isLoose), 0.0, 1.0));
+  let specPow = mix(22.0, 58.0, 1.0 - rough);
+  let spec = pow(max(dot(N, H), 0.0), specPow) * mix(0.16, 0.45, 1.0 - rough) * shadow;
 
-  // Sculpted cavity AO from local depth curvature + procedural fracture seam occlusion
+  // Sculpted cavity AO from local depth curvature + fracture seam occlusion
   let lap = abs((dR.x + dL.x + dU.x + dD.x) * 0.25 - zC);
-  let cavityAO = clamp(1.0 - lap * 2.2 - dent * 0.22 - crackMask * 0.36, 0.34, 1.0);
+  let cavityAO = clamp(1.0 - lap * 1.9 - dentPocket * 0.26 - crackMask * 0.34, 0.34, 1.0);
 
   let hemi = mix(sh.ambient_invSize.rgb * 0.45, sh.ambient_invSize.rgb * 1.12 + vec3<f32>(0.09, 0.08, 0.07), N.y * 0.5 + 0.5);
   var col = albedo * (sh.sunColor_pad.rgb * wrapDiff * (0.30 + 0.70 * shadow) + hemi) * cavityAO;
@@ -395,6 +396,8 @@ export function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
   const camUniformBuf = device.createBuffer({ size: 288, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const smoothHBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const smoothVBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const smoothH2Buf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const smoothV2Buf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const shadeUniformBuf = device.createBuffer({ size: 336, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 
   const splatMod = device.createShaderModule({ label: 'clay_splat_wgsl', code: CLAY_SPLAT_WGSL });
@@ -461,6 +464,8 @@ export function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
   let splatBg = null;
   let smoothBgH = null;
   let smoothBgV = null;
+  let smoothBgH2 = null;
+  let smoothBgV2 = null;
   let shadeBg = null;
 
   function ensureBindGroups() {
@@ -496,6 +501,24 @@ export function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
           { binding: 3, resource: linearSamp },
         ],
       });
+      smoothBgH2 = device.createBindGroup({
+        layout: smoothPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: smoothH2Buf } },
+          { binding: 1, resource: t.clayDepthAView },
+          { binding: 2, resource: t.clayColorAView },
+          { binding: 3, resource: linearSamp },
+        ],
+      });
+      smoothBgV2 = device.createBindGroup({
+        layout: smoothPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: smoothV2Buf } },
+          { binding: 1, resource: t.clayDepthBView },
+          { binding: 2, resource: t.clayColorBView },
+          { binding: 3, resource: linearSamp },
+        ],
+      });
       shadeBg = device.createBindGroup({
         layout: shadePipe.getBindGroupLayout(0),
         entries: [
@@ -516,6 +539,8 @@ export function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
   const shadeData = new Float32Array(84);
   const smoothHData = new Float32Array(4);
   const smoothVData = new Float32Array(4);
+  const smoothH2Data = new Float32Array(4);
+  const smoothV2Data = new Float32Array(4);
 
   function prepareFrame(camera, envInfo, time, efficiencyMode = false) {
     ensureBindGroups();
@@ -526,9 +551,9 @@ export function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
     mat4.invert(invView, view);
     mat4.invert(invProj, proj);
 
-    // Crisp sculpted stop-motion clay particle sizing (auto-compensates from 1400 Eco up to 16384 Cloud Ultra!)
+    // Generous metaball splat overlap so adjacent particles fuse into continuous cohesive clay!
     const count = mpmEngine.getParticleCount();
-    const baseRadius = count <= 1600 ? 0.088 : count <= 2600 ? 0.074 : count <= 4200 ? 0.065 : count <= 8500 ? 0.056 : 0.044;
+    const baseRadius = count <= 1600 ? 0.118 : count <= 2600 ? 0.102 : count <= 4200 ? 0.090 : count <= 8500 ? 0.076 : 0.058;
 
     camData.set(view, 0);
     camData.set(proj, 16);
@@ -538,12 +563,19 @@ export function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
     camData[68] = gpu.width; camData[69] = gpu.height; camData[70] = 1 / gpu.width; camData[71] = 1 / gpu.height;
     device.queue.writeBuffer(camUniformBuf, 0, camData);
 
-    const smoothRadius = efficiencyMode ? 2.0 : gpu.isFallback ? 3.0 : 4.0;
-    const stepScale = efficiencyMode ? 1.0 : 1.15;
-    smoothHData[0] = stepScale / gpu.width; smoothHData[1] = 0; smoothHData[2] = smoothRadius; smoothHData[3] = 0.20;
-    smoothVData[0] = 0; smoothVData[1] = stepScale / gpu.height; smoothVData[2] = smoothRadius; smoothVData[3] = 0.20;
+    // Pass 1: Wide macro sphere fusion (covers +/-12..14px)
+    const smoothRadius = 6.0;
+    const stepScale = efficiencyMode ? 2.1 : 2.35;
+    smoothHData[0] = stepScale / gpu.width; smoothHData[1] = 0; smoothHData[2] = smoothRadius; smoothHData[3] = 0.28;
+    smoothVData[0] = 0; smoothVData[1] = stepScale / gpu.height; smoothVData[2] = smoothRadius; smoothVData[3] = 0.28;
     device.queue.writeBuffer(smoothHBuf, 0, smoothHData);
     device.queue.writeBuffer(smoothVBuf, 0, smoothVData);
+
+    // Pass 2: Silky sculptor micro-polish
+    smoothH2Data[0] = 1.05 / gpu.width; smoothH2Data[1] = 0; smoothH2Data[2] = 4.0; smoothH2Data[3] = 0.18;
+    smoothV2Data[0] = 0; smoothV2Data[1] = 1.05 / gpu.height; smoothV2Data[2] = 4.0; smoothV2Data[3] = 0.18;
+    device.queue.writeBuffer(smoothH2Buf, 0, smoothH2Data);
+    device.queue.writeBuffer(smoothV2Buf, 0, smoothV2Data);
 
     shadeData.set(invView, 0);
     shadeData.set(proj, 16);
@@ -586,32 +618,56 @@ export function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
     splatPass.draw(6, mpmEngine.getParticleCount());
     splatPass.end();
 
-    // Pass B: Bilateral curvature-flow smoothing (H -> V ping-pong) to form seamless blobby metaball clay!
-    const iters = efficiencyMode || gpu.isFallback ? 1 : 2;
-    for (let i = 0; i < iters; i++) {
-      const hPass = encoder.beginRenderPass({
-        label: 'clay_smooth_h',
+    // Pass B1: Wide Macro Sphere Fusion (H -> V)
+    const hPass1 = encoder.beginRenderPass({
+      label: 'clay_smooth_h1',
+      colorAttachments: [
+        { view: t.clayDepthBView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 100, g: 0, b: 0, a: 0 } },
+        { view: t.clayColorBView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
+      ],
+    });
+    hPass1.setPipeline(smoothPipe);
+    hPass1.setBindGroup(0, smoothBgH);
+    hPass1.draw(3);
+    hPass1.end();
+
+    const vPass1 = encoder.beginRenderPass({
+      label: 'clay_smooth_v1',
+      colorAttachments: [
+        { view: t.clayDepthAView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 100, g: 0, b: 0, a: 0 } },
+        { view: t.clayColorAView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
+      ],
+    });
+    vPass1.setPipeline(smoothPipe);
+    vPass1.setBindGroup(0, smoothBgV);
+    vPass1.draw(3);
+    vPass1.end();
+
+    // Pass B2: Fine Silky Polish (H -> V on hardware GPUs when not in Efficiency Mode)
+    if (!efficiencyMode && !gpu.isFallback) {
+      const hPass2 = encoder.beginRenderPass({
+        label: 'clay_smooth_h2',
         colorAttachments: [
           { view: t.clayDepthBView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 100, g: 0, b: 0, a: 0 } },
           { view: t.clayColorBView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
         ],
       });
-      hPass.setPipeline(smoothPipe);
-      hPass.setBindGroup(0, smoothBgH);
-      hPass.draw(3);
-      hPass.end();
+      hPass2.setPipeline(smoothPipe);
+      hPass2.setBindGroup(0, smoothBgH2);
+      hPass2.draw(3);
+      hPass2.end();
 
-      const vPass = encoder.beginRenderPass({
-        label: 'clay_smooth_v',
+      const vPass2 = encoder.beginRenderPass({
+        label: 'clay_smooth_v2',
         colorAttachments: [
           { view: t.clayDepthAView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 100, g: 0, b: 0, a: 0 } },
           { view: t.clayColorAView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
         ],
       });
-      vPass.setPipeline(smoothPipe);
-      vPass.setBindGroup(0, smoothBgV);
-      vPass.draw(3);
-      vPass.end();
+      vPass2.setPipeline(smoothPipe);
+      vPass2.setBindGroup(0, smoothBgV2);
+      vPass2.draw(3);
+      vPass2.end();
     }
   }
 
@@ -631,6 +687,8 @@ export function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
       camUniformBuf.destroy();
       smoothHBuf.destroy();
       smoothVBuf.destroy();
+      smoothH2Buf.destroy();
+      smoothV2Buf.destroy();
       shadeUniformBuf.destroy();
     },
   };

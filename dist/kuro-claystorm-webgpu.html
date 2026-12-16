@@ -1927,9 +1927,323 @@ body[data-cloud-host="1"] #btn-cloud-arena {
 
 
 
+/* ==========================================================================
+   Zero-Graphics Intro Launcher & Cloud GPU Power Switch
+   ========================================================================== */
+body[data-screen="intro"] #game-canvas,
+body[data-screen="intro"] #hud-topbar,
+body[data-screen="intro"] #title-overlay {
+  display: none !important;
+}
+
+body:not([data-screen="intro"]) #intro-gate,
+#intro-gate[hidden] {
+  display: none !important;
+}
+
+.intro-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding:
+    max(14px, var(--safe-top))
+    max(14px, var(--safe-right))
+    max(18px, var(--safe-bottom))
+    max(14px, var(--safe-left));
+  background:
+    radial-gradient(120% 90% at 15% 10%, rgba(224, 102, 71, 0.19), transparent 55%),
+    radial-gradient(95% 85% at 88% 82%, rgba(62, 166, 138, 0.16), transparent 52%),
+    linear-gradient(160deg, #211b17 0%, #171210 55%, #110d0b 100%);
+}
+
+.intro-shell {
+  width: min(960px, 100%);
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.intro-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+
+.intro-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--clay-radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--clay-cream);
+  background: rgba(54, 44, 38, 0.85);
+  box-shadow: var(--clay-shadow-sm);
+}
+
+.intro-title {
+  margin: 0;
+  font-size: clamp(26px, 5.2vw, 44px);
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  color: var(--clay-cream);
+  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.intro-subtitle {
+  margin: 0;
+  max-width: 660px;
+  font-size: clamp(13px, 2vw, 15px);
+  line-height: 1.45;
+  color: var(--clay-cream-muted, #cbbba8);
+}
+
+.intro-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.intro-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 28px;
+  background: linear-gradient(155deg, #322822, #231b17);
+  box-shadow: var(--clay-shadow);
+  border: 1px solid rgba(246, 239, 228, 0.09);
+  min-width: 0;
+}
+
+.intro-card-cloud {
+  background: linear-gradient(155deg, #25363d, #192429);
+  border-color: rgba(114, 206, 230, 0.2);
+}
+
+.intro-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.intro-card-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(246, 239, 228, 0.72);
+}
+
+.intro-status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 4px 11px;
+  border-radius: var(--clay-radius-pill);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: rgba(24, 19, 16, 0.68);
+  color: var(--clay-cream);
+  box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.intro-status-badge[data-state="ready"] {
+  background: linear-gradient(155deg, var(--clay-jade), var(--clay-jade-dk));
+}
+
+.intro-status-badge[data-state="starting"],
+.intro-status-badge[data-state="booting"] {
+  background: linear-gradient(155deg, #d79a39, #8d5c16);
+}
+
+.intro-status-badge[data-state="error"],
+.intro-status-badge[data-state="unconfigured"] {
+  background: linear-gradient(155deg, #c95843, #7c2d20);
+}
+
+.intro-card-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--clay-cream);
+}
+
+.intro-card-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(246, 239, 228, 0.8);
+}
+
+.intro-hours-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.intro-hours-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(246, 239, 228, 0.68);
+}
+
+.intro-hours-pill {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+}
+
+.intro-key-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.intro-key-wrap[hidden] {
+  display: none !important;
+}
+
+.intro-key-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(246, 239, 228, 0.18);
+  background: rgba(18, 14, 12, 0.72);
+  color: var(--clay-cream);
+  font: inherit;
+  font-size: 13px;
+}
+
+.intro-creds,
+.intro-cloud-log {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 14px;
+  background: rgba(12, 10, 9, 0.62);
+  color: #cbe7ef;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 82px;
+  overflow-y: auto;
+}
+
+.intro-creds[hidden],
+.intro-cloud-log[hidden] {
+  display: none !important;
+}
+
+.intro-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intro-actions .clay-btn,
+.intro-actions .clay-pill-btn {
+  min-height: 48px;
+  width: 100%;
+  text-align: center;
+}
+
+.intro-actions [hidden] {
+  display: none !important;
+}
+
+.intro-subrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.intro-subrow > * {
+  flex: 1 1 130px;
+  min-height: 44px;
+}
+
+@media (max-width: 760px) {
+  .intro-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .intro-gate {
+    align-items: flex-start;
+  }
+
+  .intro-card {
+    padding: 15px 16px;
+    border-radius: 22px;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .intro-gate {
+    align-items: flex-start;
+    padding-top: max(10px, var(--safe-top));
+    padding-bottom: max(12px, var(--safe-bottom));
+  }
+
+  .intro-shell {
+    gap: 10px;
+  }
+
+  .intro-header {
+    gap: 4px;
+  }
+
+  .intro-title {
+    font-size: clamp(20px, 3.6vw, 28px);
+  }
+
+  .intro-subtitle {
+    font-size: 12px;
+  }
+
+  .intro-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .intro-card {
+    padding: 12px 14px;
+    gap: 8px;
+    border-radius: 20px;
+  }
+
+  .intro-actions .clay-btn {
+    padding: 10px 12px;
+  }
+}
+
 </style>
 </head>
-<body data-screen="title">
+<body data-screen="intro">
   <!-- Full-viewport Native WebGPU 3D Canvas -->
   <canvas id="game-canvas" aria-label="KURO: CLAYSTORM 3D WebGPU Arena"></canvas>
 
@@ -1941,6 +2255,86 @@ body[data-cloud-host="1"] #btn-cloud-arena {
     <h1 class="clay-heading">WebGPU Required</h1>
     <p id="webgpu-error-msg">KURO: CLAYSTORM runs GPU MLS-MPM clay particle physics and NVIDIA TinyNeDO v3 neural cloth directly on WebGPU.</p>
     <p class="clay-muted">Open in Chrome 113+, Edge 113+, or Safari 18+ over localhost or HTTPS.</p>
+  </section>
+
+  <!-- Zero-Graphics Pre-Boot Intro Screen (Loads zero WebGPU / shaders until selected) -->
+  <section id="intro-gate" class="intro-gate" aria-label="Choose Cloud GPU or Browser GPU">
+    <div class="intro-shell">
+      <div class="intro-header">
+        <span class="intro-kicker">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>KURO: CLAYSTORM · ENGINE LAUNCHER</span>
+        </span>
+        <h1 class="intro-title">Choose Your Engine Before Booting</h1>
+        <p class="intro-subtitle">
+          No WebGPU shaders or clay physics are loaded yet. Power on a remote RTX Cloud GPU (turns on automatically for you) or launch straight on your browser GPU.
+        </p>
+      </div>
+
+      <div class="intro-grid">
+        <article class="intro-card intro-card-cloud" aria-labelledby="intro-cloud-heading">
+          <div class="intro-card-top">
+            <span class="intro-card-label">Option A · Remote RTX Host</span>
+            <span id="intro-cloud-status-badge" class="intro-status-badge" data-state="checking">Checking Cloud GPU…</span>
+          </div>
+          <h2 id="intro-cloud-heading" class="intro-card-title">Cloud GPU Server (GPU.ai)</h2>
+          <p id="intro-cloud-status-text" class="intro-card-desc">
+            Boots a dedicated NVIDIA RTX container running Ultra WebGPU + NeDO cloth &amp; streams smooth video straight to any phone or laptop with zero local GPU load.
+          </p>
+
+          <div class="intro-hours-row" role="group" aria-label="Cloud GPU auto-stop timer">
+            <span class="intro-hours-label">Auto-Stop:</span>
+            <button id="btn-intro-hours-1" class="clay-pill-btn intro-hours-pill" type="button" data-hours="1" aria-pressed="false">1h Max</button>
+            <button id="btn-intro-hours-2" class="clay-pill-btn intro-hours-pill" type="button" data-hours="2" aria-pressed="true">2h Max</button>
+          </div>
+
+          <div id="intro-gpuai-key-wrap" class="intro-key-wrap" hidden>
+            <label class="intro-hours-label" for="input-gpuai-key">GPU.ai API Key</label>
+            <input id="input-gpuai-key" class="intro-key-input" type="password" autocomplete="off" placeholder="Paste GPU.ai API key if not saved on server">
+          </div>
+
+          <div id="intro-cloud-creds" class="intro-creds" hidden></div>
+          <pre id="intro-cloud-log" class="intro-cloud-log" hidden></pre>
+
+          <div class="intro-actions">
+            <button id="btn-intro-cloud-power" class="clay-btn clay-btn-cloud" type="button">
+              <span class="btn-kicker">RTX A4000 / L4 · ULTRA CLAY + 60FPS STREAM</span>
+              <span class="btn-main">☁️ Turn On Cloud GPU &amp; Play</span>
+            </button>
+            <a id="btn-intro-cloud-enter" class="clay-btn clay-btn-jade" href="cloud.html" hidden>
+              <span class="btn-kicker">REMOTE CONTAINER READY</span>
+              <span class="btn-main">🚀 Enter Cloud GPU Arena →</span>
+            </a>
+            <div class="intro-subrow">
+              <button id="btn-intro-cloud-stop" class="clay-pill-btn" type="button" hidden>⏹ Turn Off Cloud GPU</button>
+              <a id="btn-intro-cloud-client" class="clay-pill-btn" href="cloud.html">Direct Room Client →</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="intro-card" aria-labelledby="intro-local-heading">
+          <div class="intro-card-top">
+            <span class="intro-card-label">Option B · On-Device WebGPU</span>
+            <span class="intro-status-badge" data-state="ready">Instant · $0.00/hr</span>
+          </div>
+          <h2 id="intro-local-heading" class="intro-card-title">Browser GPU (No Remote Server)</h2>
+          <p class="intro-card-desc">
+            Loads cohesive MLS-MPM clay physics &amp; NeDO cloth right inside your browser. Pick <strong>Full Efficiency</strong> for iPhone 14 Pro Max / battery play or <strong>Full WebGPU</strong> for full resolution &amp; SSAO lighting.
+          </p>
+
+          <div class="intro-actions">
+            <button id="btn-intro-efficiency" class="clay-btn clay-btn-jade" type="button">
+              <span class="btn-kicker">60FPS BATTERY &amp; IPHONE OPTIMAL</span>
+              <span class="btn-main">⚡ Browser GPU — Full Efficiency</span>
+            </button>
+            <button id="btn-intro-local" class="clay-btn clay-btn-primary" type="button">
+              <span class="btn-kicker">FULL HDR · SSAO · BLOBBY CLAY</span>
+              <span class="btn-main">🎮 Browser GPU — Full WebGPU</span>
+            </button>
+          </div>
+        </article>
+      </div>
+    </div>
   </section>
 
   <!-- Compact Persistent Top HUD Bar (< 10% viewport height) -->
@@ -2413,6 +2807,537 @@ function __require(id) {
   factory(__require, module.exports, module);
   return module.exports;
 }
+window.__KURO_BUNDLE_REQUIRE__ = __require;
+
+__define("src/main.js", function(require, exports, module) {
+Object.defineProperty(exports, '__esModule', { value: true });
+/**
+ * KURO: CLAYSTORM — Zero-Graphics Intro & Cloud GPU / Browser GPU Launcher
+ * Strictly avoids loading WebGPU modules, compiling WGSL shaders, or allocating
+ * GPU buffers until the player chooses Browser GPU or passes an explicit launch flag.
+ */
+
+const VALID_MODES = new Set(['arcade', 'versus', 'training']);
+
+let bootStarted = false;
+let selectedHours = 2;
+let currentOperationId = null;
+let currentInstanceId = null;
+let autoRedirectOnReady = false;
+let autoRedirectTriggered = false;
+let pollTimer = null;
+let manualApiKey = '';
+
+let cloudState = {
+  configured: null,
+  hasServerKey: true,
+  status: 'checking',
+  gpuType: null,
+  region: null,
+  pricePerHour: null,
+  containerReady: false,
+  appUrl: '',
+  requiresBasicAuth: false,
+  logTail: '',
+};
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function getManualKey() {
+  const input = $('input-gpuai-key');
+  const val = input ? input.value.trim() : '';
+  if (val) manualApiKey = val;
+  return manualApiKey;
+}
+
+function getCloudClientTargetUrl(appUrl) {
+  const clean = String(appUrl || '').replace(/\/+$/, '');
+  return clean ? `${clean}/cloud.html` : '';
+}
+
+function setCloudUiState(patch) {
+  cloudState = { ...cloudState, ...patch };
+  const badge = $('intro-cloud-status-badge');
+  const text = $('intro-cloud-status-text');
+  const powerBtn = $('btn-intro-cloud-power');
+  const enterLink = $('btn-intro-cloud-enter');
+  const stopBtn = $('btn-intro-cloud-stop');
+  const keyWrap = $('intro-gpuai-key-wrap');
+  const logEl = $('intro-cloud-log');
+  const credsEl = $('intro-cloud-creds');
+
+  if (badge) {
+    badge.dataset.state = cloudState.status;
+    if (cloudState.containerReady) {
+      badge.textContent = `ONLINE · ${(cloudState.gpuType || 'GPU').toUpperCase()} · \$${Number(cloudState.pricePerHour || 0).toFixed(2)}/hr`;
+    } else if (cloudState.status === 'starting' || cloudState.status === 'booting') {
+      badge.textContent = `STARTING · ${cloudState.stageLabel || 'Provisioning GPU'}`;
+    } else if (cloudState.status === 'idle') {
+      badge.textContent = 'IDLE · $0.00/hr';
+    } else if (cloudState.status === 'unconfigured') {
+      badge.textContent = 'KEY NEEDED · $0.00/hr';
+    } else if (cloudState.status === 'offline') {
+      badge.textContent = 'LOCAL MODE READY';
+    } else if (cloudState.status === 'error') {
+      badge.textContent = 'CLOUD GPU ERROR';
+    } else {
+      badge.textContent = 'Checking Cloud GPU…';
+    }
+  }
+
+  if (text && typeof patch.message === 'string') {
+    text.textContent = patch.message;
+  }
+
+  if (keyWrap) {
+    keyWrap.hidden = cloudState.hasServerKey !== false;
+  }
+
+  const targetUrl = getCloudClientTargetUrl(cloudState.appUrl);
+  if (enterLink) {
+    if (cloudState.containerReady && targetUrl) {
+      enterLink.href = targetUrl;
+      enterLink.hidden = false;
+    } else {
+      enterLink.hidden = true;
+    }
+  }
+
+  if (credsEl) {
+    if (cloudState.containerReady && cloudState.requiresBasicAuth && (cloudState.appUser || cloudState.appPassword)) {
+      credsEl.hidden = false;
+      credsEl.textContent = `Container Auth — User: ${cloudState.appUser || 'gpu'} · Pass: ${cloudState.appPassword || ''}`;
+    } else {
+      credsEl.hidden = true;
+    }
+  }
+
+  if (stopBtn) {
+    stopBtn.hidden = !currentInstanceId;
+  }
+
+  if (logEl) {
+    if (cloudState.logTail) {
+      logEl.hidden = false;
+      logEl.textContent = cloudState.logTail;
+    } else {
+      logEl.hidden = true;
+    }
+  }
+
+  if (powerBtn) {
+    if (cloudState.containerReady && targetUrl) {
+      powerBtn.disabled = false;
+      powerBtn.querySelector('.btn-kicker').textContent = 'CLOUD GPU LIVE · ZERO LOCAL LOAD';
+      powerBtn.querySelector('.btn-main').textContent = '🚀 Open Cloud GPU Arena';
+    } else if (cloudState.status === 'starting' || cloudState.status === 'booting') {
+      powerBtn.disabled = true;
+      powerBtn.querySelector('.btn-kicker').textContent = 'BOOTING REMOTE RTX INSTANCE';
+      powerBtn.querySelector('.btn-main').textContent = '⏳ Starting Cloud GPU…';
+    } else {
+      powerBtn.disabled = false;
+      powerBtn.querySelector('.btn-kicker').textContent = 'RTX A4000 / L4 · ULTRA CLAY + 60FPS STREAM';
+      powerBtn.querySelector('.btn-main').textContent = '☁️ Turn On Cloud GPU & Play';
+    }
+  }
+}
+
+function schedulePoll(ms = 2600) {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = setTimeout(() => {
+    pollTimer = null;
+    refreshCloudStatus();
+  }, ms);
+}
+
+async function refreshCloudStatus() {
+  if (bootStarted || window.location.protocol === 'file:' || window.__KURO_BUNDLE_REQUIRE__) {
+    if (window.location.protocol === 'file:' || window.__KURO_BUNDLE_REQUIRE__) {
+      setCloudUiState({
+        status: 'offline',
+        configured: false,
+        hasServerKey: true,
+        message: 'Standalone offline bundle loaded with zero graphics active. Pick a Browser GPU engine below to launch immediately.',
+      });
+    }
+    return;
+  }
+
+  try {
+    const query = new URLSearchParams({ action: 'status' });
+    if (currentOperationId) query.set('operationId', currentOperationId);
+    if (currentInstanceId) query.set('instanceId', currentInstanceId);
+    const key = getManualKey();
+    const res = await fetch(`/api/gpuai?${query.toString()}`, {
+      headers: key ? { 'X-GPUAI-Key': key } : {},
+      cache: 'no-store',
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      setCloudUiState({
+        status: 'offline',
+        configured: false,
+        hasServerKey: true,
+        message: 'Static preview detected — choose a Browser GPU mode below, or deploy on Vercel / Node host for 1-click Cloud GPU.',
+      });
+      return;
+    }
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      setCloudUiState({
+        status: res.status === 401 ? 'unconfigured' : 'error',
+        hasServerKey: data.hasServerKey !== false,
+        message: data.error || 'Could not query Cloud GPU status.',
+      });
+      return;
+    }
+
+    if (!data.configured) {
+      currentInstanceId = null;
+      setCloudUiState({
+        status: 'unconfigured',
+        configured: false,
+        hasServerKey: false,
+        containerReady: false,
+        appUrl: '',
+        logTail: '',
+        message: 'Enter your GPU.ai key below to enable 1-click Cloud GPU hosting, or launch directly on your Browser GPU.',
+      });
+      return;
+    }
+
+    const active = data.activeInstance;
+    const op = data.operation;
+    if (!active) {
+      currentInstanceId = null;
+      if (op && (op.state === 'pending' || op.state === 'running')) {
+        setCloudUiState({
+          status: 'starting',
+          configured: true,
+          hasServerKey: data.hasServerKey !== false,
+          stageLabel: 'Provisioning VM',
+          containerReady: false,
+          appUrl: '',
+          message: 'Provisioning your Cloud GPU container on GPU.ai… checking again shortly.',
+        });
+        schedulePoll(2400);
+        return;
+      }
+
+      if (op?.state === 'failed') {
+        currentOperationId = null;
+        setCloudUiState({
+          status: 'error',
+          configured: true,
+          hasServerKey: data.hasServerKey !== false,
+          containerReady: false,
+          appUrl: '',
+          message: op.error || 'Cloud GPU launch failed. Click Turn On Cloud GPU to retry.',
+        });
+        return;
+      }
+
+      setCloudUiState({
+        status: 'idle',
+        configured: true,
+        hasServerKey: data.hasServerKey !== false,
+        containerReady: false,
+        appUrl: '',
+        logTail: '',
+        message: 'No Cloud GPU is running right now ($0/hr). Click Turn On Cloud GPU to boot an RTX host, or run locally below.',
+      });
+      return;
+    }
+
+    currentInstanceId = active.id;
+    const stageText = active.containerStage || active.bootPhase || active.status || 'booting';
+    if (active.containerReady && active.appUrl) {
+      currentOperationId = null;
+      setCloudUiState({
+        status: 'ready',
+        configured: true,
+        hasServerKey: data.hasServerKey !== false,
+        gpuType: active.gpuType,
+        region: active.region,
+        pricePerHour: active.pricePerHour,
+        containerReady: true,
+        appUrl: active.appUrl,
+        requiresBasicAuth: Boolean(active.requiresBasicAuth),
+        appUser: active.appUser || '',
+        appPassword: active.appPassword || '',
+        logTail: active.logTail || '',
+        message: `Cloud GPU ${(active.gpuType || '').toUpperCase()} (${active.region || 'cloud'}) is live and streaming Ready!`,
+      });
+      if (autoRedirectOnReady && !autoRedirectTriggered) {
+        autoRedirectTriggered = true;
+        const target = getCloudClientTargetUrl(active.appUrl);
+        if (target && !active.requiresBasicAuth) {
+          window.location.assign(target);
+        }
+      }
+      return;
+    }
+
+    setCloudUiState({
+      status: 'booting',
+      configured: true,
+      hasServerKey: data.hasServerKey !== false,
+      gpuType: active.gpuType,
+      region: active.region,
+      pricePerHour: active.pricePerHour,
+      stageLabel: stageText,
+      containerReady: false,
+      appUrl: active.appUrl || '',
+      logTail: active.logTail || '',
+      message: `Cloud GPU ${(active.gpuType || '').toUpperCase()} is ${stageText} — loading WebGPU host stream…`,
+    });
+    schedulePoll(2600);
+  } catch {
+    setCloudUiState({
+      status: 'offline',
+      message: 'Cloud GPU control API unavailable here. You can still launch immediately with your Browser GPU.',
+    });
+  }
+}
+
+async function handleTurnOnCloudGpu() {
+  if (cloudState.containerReady && cloudState.appUrl) {
+    const target = getCloudClientTargetUrl(cloudState.appUrl);
+    if (target) window.location.assign(target);
+    return;
+  }
+
+  autoRedirectOnReady = true;
+  autoRedirectTriggered = false;
+  setCloudUiState({
+    status: 'starting',
+    stageLabel: 'Requesting GPU',
+    message: `Provisioning a 1x RTX GPU container (${selectedHours}h auto-stop, max $0.65/hr)…`,
+  });
+
+  try {
+    const key = getManualKey();
+    const res = await fetch('/api/gpuai', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(key ? { 'X-GPUAI-Key': key } : {}),
+      },
+      body: JSON.stringify({
+        action: 'start',
+        gpu: 'rtx_a4000',
+        hours: selectedHours,
+        maxPrice: 0.65,
+        ...(key ? { apiKey: key } : {}),
+      }),
+    });
+
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      autoRedirectOnReady = false;
+      setCloudUiState({
+        status: 'offline',
+        message: 'Cloud GPU API is not attached on this static server. Deploy on Vercel or start deploy/gpu-ai/server.mjs.',
+      });
+      return;
+    }
+
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      autoRedirectOnReady = false;
+      setCloudUiState({
+        status: res.status === 401 ? 'unconfigured' : 'error',
+        hasServerKey: data.hasServerKey !== false,
+        message: data.error || 'Could not power on Cloud GPU.',
+      });
+      if (res.status === 401) {
+        $('input-gpuai-key')?.focus();
+      }
+      return;
+    }
+
+    if (data.operationId) currentOperationId = data.operationId;
+    if (data.instanceId) currentInstanceId = data.instanceId;
+    setCloudUiState({
+      status: 'booting',
+      gpuType: data.gpuType,
+      region: data.region,
+      pricePerHour: data.pricePerHour,
+      stageLabel: data.reused ? 'Reconnecting' : 'Container Booting',
+      message: `${data.reused ? 'Reconnected to' : 'Launching'} ${(data.gpuType || 'GPU').toUpperCase()} (\$${Number(data.pricePerHour || 0).toFixed(2)}/hr). Starting Claystorm host…`,
+    });
+    refreshCloudStatus();
+  } catch {
+    autoRedirectOnReady = false;
+    setCloudUiState({
+      status: 'error',
+      message: 'Network error contacting /api/gpuai while turning on Cloud GPU.',
+    });
+  }
+}
+
+async function handleTurnOffCloudGpu() {
+  const targetId = currentInstanceId;
+  autoRedirectOnReady = false;
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+
+  const stopBtn = $('btn-intro-cloud-stop');
+  if (stopBtn) stopBtn.disabled = true;
+  setCloudUiState({ message: 'Shutting down Cloud GPU instance to stop billing…' });
+
+  try {
+    const key = getManualKey();
+    const res = await fetch('/api/gpuai', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(key ? { 'X-GPUAI-Key': key } : {}),
+      },
+      body: JSON.stringify({
+        action: 'stop',
+        ...(targetId ? { instanceId: targetId } : {}),
+        ...(key ? { apiKey: key } : {}),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.ok) {
+      currentInstanceId = null;
+      currentOperationId = null;
+      setCloudUiState({
+        status: 'idle',
+        gpuType: null,
+        region: null,
+        pricePerHour: null,
+        containerReady: false,
+        appUrl: '',
+        logTail: '',
+        message: 'Cloud GPU terminated cleanly ($0.00/hr active spend).',
+      });
+    } else {
+      setCloudUiState({
+        status: 'error',
+        message: data.error || 'Could not stop Cloud GPU automatically.',
+      });
+    }
+  } catch {
+    setCloudUiState({
+      status: 'error',
+      message: 'Failed to reach /api/gpuai when turning off Cloud GPU.',
+    });
+  } finally {
+    if (stopBtn) stopBtn.disabled = false;
+  }
+}
+
+async function loadAndBootWebGpu(launchOpts = {}) {
+  if (bootStarted) return;
+  bootStarted = true;
+
+  if (pollTimer) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+
+  const gate = $('intro-gate');
+  if (gate) gate.hidden = true;
+  document.body.dataset.screen = 'title';
+
+  try {
+    const mod = window.__KURO_BUNDLE_REQUIRE__
+      ? window.__KURO_BUNDLE_REQUIRE__('src/gameBoot.js')
+      : await import('./gameBoot.js');
+    await mod.bootWebGpuGame(launchOpts);
+  } catch (err) {
+    bootStarted = false;
+    if (gate) gate.hidden = false;
+    document.body.dataset.screen = 'intro';
+    setCloudUiState({
+      status: 'error',
+      message: `Failed to start WebGPU engine: ${err?.message || String(err)}`,
+    });
+  }
+}
+
+function bindIntroEvents() {
+  const hoursBtns = document.querySelectorAll('.intro-hours-pill[data-hours]');
+  hoursBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedHours = Number(btn.dataset.hours) === 1 ? 1 : 2;
+      hoursBtns.forEach((b) => {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+    });
+  });
+
+  $('btn-intro-cloud-power')?.addEventListener('click', () => {
+    handleTurnOnCloudGpu();
+  });
+
+  $('btn-intro-cloud-stop')?.addEventListener('click', () => {
+    handleTurnOffCloudGpu();
+  });
+
+  $('btn-intro-efficiency')?.addEventListener('click', () => {
+    loadAndBootWebGpu({ efficiencyMode: true });
+  });
+
+  $('btn-intro-local')?.addEventListener('click', () => {
+    loadAndBootWebGpu({ efficiencyMode: false });
+  });
+}
+
+function initIntroGate() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const cloudHost = urlParams.get('cloudHost') === '1';
+  const directLocal = urlParams.get('local') === '1';
+  const autostart = urlParams.get('autostart') === '1';
+  const rawMode = urlParams.get('mode');
+  const mode = VALID_MODES.has(rawMode) ? rawMode : undefined;
+
+  window.__INTRO_GATE__ = {
+    getState: () => ({
+      screen: document.body.dataset.screen,
+      bootStarted,
+      selectedHours,
+      currentInstanceId,
+      cloudState: { ...cloudState },
+    }),
+    startLocal: (eff = false, m) =>
+      loadAndBootWebGpu({
+        efficiencyMode: Boolean(eff),
+        ...(VALID_MODES.has(m) ? { mode: m } : {}),
+      }),
+    refreshCloudStatus,
+  };
+
+  if (cloudHost || directLocal || autostart) {
+    const effOverride = urlParams.has('efficiency')
+      ? urlParams.get('efficiency') === '1'
+      : undefined;
+    loadAndBootWebGpu({
+      ...(typeof effOverride === 'boolean' ? { efficiencyMode: effOverride } : {}),
+      ...(mode ? { mode } : {}),
+    });
+    return;
+  }
+
+  document.body.dataset.screen = 'intro';
+  const gate = $('intro-gate');
+  if (gate) gate.hidden = false;
+
+  bindIntroEvents();
+  refreshCloudStatus();
+}
+
+initIntroGate();
+
+});
 
 __define("src/engine/math3d.js", function(require, exports, module) {
 Object.defineProperty(exports, '__esModule', { value: true });
@@ -2947,7 +3872,7 @@ async function createGpuContext(canvas) {
 
   const isFallback =
     Boolean(adapter.isFallbackAdapter) ||
-    /swiftshader|llvmpipe|software/i.test(
+    /swiftshader|llvmpipe|lavapipe|software/i.test(
       `${adapter.info?.vendor || ''} ${adapter.info?.architecture || ''} ${adapter.info?.description || ''}`
     );
 
@@ -7346,6 +8271,7 @@ fn applyImpactToParticle(
   let targetFighter = impMeta.x;
   let targetZone = impMeta.y;
   let squashAmt = impMeta.z;
+  let detachStrength = impMeta.w;
 
   // Allow impact to hit matching fighter (or loose clay if targetFighter < -0.5)
   let matchesOwner = abs(pFighter - targetFighter) < 0.25;
@@ -7358,41 +8284,42 @@ fn applyImpactToParticle(
   let rad = impPosRad.w;
   let zoneMatch = (targetZone < -0.5) || (abs(pZone - targetZone) < 0.25);
 
-  if (pState < 0.5 && d < rad * 1.85) {
+  if (pState < 0.5 && d < rad * 1.65) {
     let dir = normalize(impDirForce.xyz + vec3<f32>(0.0, 0.0001, 0.0));
+    let clumpHash = hash11(dot(floor(pPos * 9.0), vec3<f32>(1.7, 3.1, 5.3)) + floor(params.sim_dt_grav_time.z * 2.0));
     let jitter = vec3<f32>(
       hash11(f32(pi) * 1.17 + params.sim_dt_grav_time.z) - 0.5,
-      hash11(f32(pi) * 2.31 + params.sim_dt_grav_time.z) * 0.85,
+      hash11(f32(pi) * 2.31 + params.sim_dt_grav_time.z) * 0.65,
       hash11(f32(pi) * 3.73 + params.sim_dt_grav_time.z) - 0.5
     );
 
-    if (d < rad && (zoneMatch || d < rad * 0.65)) {
-      // Knock particle clean off the struck spot!
-      let detachChance = select(0.45, 0.88, zoneMatch);
-      if (hash11(f32(pi) * 5.13 + params.sim_dt_grav_time.z * 17.0) < detachChance) {
-        outVelState = vec4<f32>(dir * impDirForce.w + jitter * (impDirForce.w * 0.62) + vec3<f32>(0.0, 1.8, 0.0), 1.0);
-        outRestDmg.w = 1.0;
-      } else {
-        // Deep plastic dent right at impact crater
-        outRestDmg = vec4<f32>(pRest * 0.72 + vec3<f32>(dir.x * 0.07, -squashAmt * 0.09, dir.z * 0.05), min(1.0, pDmg + 0.55));
-        outVelState = vec4<f32>(pVel + dir * impDirForce.w * 0.35, 0.0);
-      }
+    if (detachStrength > 0.01 && d < rad * 0.80 && (zoneMatch || d < rad * 0.52) && clumpHash < detachStrength) {
+      // Tear off cohesive clay clump on hard charged punches / fatigued dents
+      let clumpVel = dir * (impDirForce.w * 0.55) + jitter * (impDirForce.w * 0.14) + vec3<f32>(0.0, 1.1, 0.0);
+      outVelState = vec4<f32>(clumpVel, 1.0);
+      outRestDmg.w = 1.0;
     } else {
-      // Penumbra permanent sculpting clay dent + squash bulge
-      let falloff = clamp(1.0 - (d - rad) / (rad * 0.85), 0.0, 1.0);
-      var newRest = pRest + vec3<f32>(dir.x * 0.045 * falloff, -squashAmt * 0.075 * falloff, dir.z * 0.03 * falloff);
-      if (squashAmt > 0.25) {
-        newRest.y *= (1.0 - squashAmt * 0.32 * falloff);
-        newRest.x *= (1.0 + squashAmt * 0.22 * falloff);
-        newRest.z *= (1.0 + squashAmt * 0.22 * falloff);
+      // Deep plasticine concave crater + raised displaced rim + downward sag on same-spot hits!
+      let crater = smoothstep(rad * 1.15, 0.0, d);
+      let rim = smoothstep(rad * 0.45, rad * 0.95, d) * smoothstep(rad * 1.60, rad * 1.0, d);
+      let tangentDir = normalize(toP - dir * dot(toP, dir) + vec3<f32>(0.0001, 0.001, 0.0001));
+      var newRest = pRest * (1.0 - 0.25 * crater);
+      newRest += vec3<f32>(dir.x * 0.045 * crater, -0.048 * crater * (0.45 + pDmg * 1.2) - squashAmt * 0.065 * crater, dir.z * 0.032 * crater);
+      newRest += tangentDir * (0.075 * rim);
+      if (squashAmt > 0.20) {
+        newRest.y *= (1.0 - squashAmt * 0.28 * crater);
+        newRest.x *= (1.0 + squashAmt * 0.20 * (crater + rim * 0.5));
+        newRest.z *= (1.0 + squashAmt * 0.20 * (crater + rim * 0.5));
       }
-      outRestDmg = vec4<f32>(newRest, min(1.0, pDmg + 0.35 * falloff));
+      let nextDmg = min(1.0, pDmg + (0.28 + 0.18 * pDmg) * crater + 0.10 * rim);
+      outRestDmg = vec4<f32>(newRest, nextDmg);
+      outVelState = vec4<f32>(pVel + dir * impDirForce.w * (0.26 * crater), 0.0);
     }
   } else if (pState >= 0.5 && d < rad * 2.2) {
-    // Blast loose floor clay puddles dramatically on impacts / Butt Slams!
-    let blastDir = normalize(toP + vec3<f32>(0.0, 0.55, 0.0));
+    // Displace loose floor clay puddles coherently on heavy ground impacts
+    let blastDir = normalize(toP + vec3<f32>(0.0, 0.45, 0.0));
     let fall = clamp(1.0 - d / (rad * 2.2), 0.0, 1.0);
-    outVelState = vec4<f32>(pVel + blastDir * impDirForce.w * 0.65 * fall, pState);
+    outVelState = vec4<f32>(pVel + blastDir * impDirForce.w * 0.42 * fall, pState);
   }
   return array<vec4<f32>, 3>(outVelState, outRestDmg, outRad);
 }
@@ -7447,7 +8374,7 @@ fn g2p_and_bones(@builtin(global_invocation_id) gid: vec3<u32>) {
   let bone = bones[boneIdx];
   let zoneId = bone.origin_zone.w;
 
-  var vel = mix(p.vel_state.xyz, gridV, select(0.92, 0.28, p.vel_state.w < 0.5));
+  var vel = mix(p.vel_state.xyz, gridV, select(0.94, 0.40, p.vel_state.w < 0.5));
   var state = p.vel_state.w;
   var rest = p.rest_bone.xyz;
   var dmg = p.color_dmg.w;
@@ -7471,7 +8398,7 @@ fn g2p_and_bones(@builtin(global_invocation_id) gid: vec3<u32>) {
   var pos = p.pos_mass.xyz;
 
   if (state < 0.5) {
-    // Bound clay particle: viscoelastic spring toward sculpted bone + Hold-to-Morph inflation + Butt-Slam squash!
+    // Bound clay particle: cohesive viscoelastic spring toward sculpted bone + Hold-to-Morph inflation + Butt-Slam squash!
     let morph = max(bone.axisX_morph.w, 0.55);
     let squash = clamp(bone.axisY_squash.w, 0.0, 0.72);
     let sx = morph * (1.0 + squash * 0.55);
@@ -7491,8 +8418,8 @@ fn g2p_and_bones(@builtin(global_invocation_id) gid: vec3<u32>) {
       pos = targetPos;
       vel = vec3<f32>(0.0);
     } else {
-      let springK = 360.0;
-      let dampC = 24.0;
+      let springK = 390.0;
+      let dampC = 28.0;
       vel += (diff * springK - vel * dampC) * dt;
       pos += vel * dt;
     }
@@ -7544,7 +8471,7 @@ fn g2p_and_bones(@builtin(global_invocation_id) gid: vec3<u32>) {
         vel.y = max(vel.y, 0.0) * -0.05;
         vel.x *= 0.82;
         vel.z *= 0.82;
-        radScale = mix(radScale, 1.24, 0.12); // squashed clay puddle on deck!
+        radScale = mix(radScale, 1.45, 0.14); // squashed cohesive clay puddle on deck!
       }
       let rDeck = length(pos.xz);
       if (rDeck > 8.15) {
@@ -7682,17 +8609,20 @@ function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
     });
   }
 
-  function sampleUnitBall(rng) {
-    let x = 0, y = 0, z = 0;
-    for (let tries = 0; tries < 6; tries++) {
-      x = seededRand(rng) * 2 - 1;
-      y = seededRand(rng) * 2 - 1;
-      z = seededRand(rng) * 2 - 1;
-      if (x * x + y * y + z * z <= 1.0) break;
-    }
-    const rLen = Math.hypot(x, y, z) || 1;
-    const shellBias = 0.52 + 0.48 * Math.cbrt(seededRand(rng));
-    return [(x / rLen) * shellBias, (y / rLen) * shellBias, (z / rLen) * shellBias];
+  const GOLDEN_ANGLE = 2.399963229728653;
+
+  function sampleFibonacciVolume(idx, total) {
+    const t = (idx + 0.5) / Math.max(total, 1);
+    const y = 1.0 - 2.0 * t;
+    const sinTheta = Math.sqrt(Math.max(0, 1.0 - y * y));
+    const phi = idx * GOLDEN_ANGLE;
+    // Alternate outer skin shell (0.84..0.98) and cohesive core (0.42..0.72)
+    const shell = (idx % 3 === 0) ? (0.42 + 0.30 * ((idx % 5) / 4)) : (0.84 + 0.14 * ((idx % 4) / 3));
+    return [
+      Math.cos(phi) * sinTheta * shell,
+      y * shell,
+      Math.sin(phi) * sinTheta * shell,
+    ];
   }
 
   function resetParticles(p1Color, p2Color, p1Bones, p2Bones) {
@@ -7736,37 +8666,38 @@ function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
           const pi = start + cursor;
           const off = pi * PARTICLE_FLOATS;
           let lx = 0, ly = 0, lz = 0;
-          let cr = baseCol[0] * (0.93 + seededRand(rng) * 0.14);
-          let cg = baseCol[1] * (0.93 + seededRand(rng) * 0.14);
-          let cb = baseCol[2] * (0.93 + seededRand(rng) * 0.14);
+          let cr = baseCol[0] * (0.97 + seededRand(rng) * 0.06);
+          let cg = baseCol[1] * (0.97 + seededRand(rng) * 0.06);
+          let cb = baseCol[2] * (0.97 + seededRand(rng) * 0.06);
 
           if (shape.kind === 'capsule' || shape.kind === 'forearm' || shape.kind === 'shin') {
-            // Stratified uniform length along bone + solid hemispherical joint caps (zero knee/elbow gaps!)
-            const t = ((k + seededRand(rng)) / segCount) * 2.0 - 1.0; // -1..+1
-            const ang = seededRand(rng) * Math.PI * 2;
-            const radFill = 0.38 + 0.62 * Math.sqrt(seededRand(rng));
-            let rad = shape.rx;
-            if (shape.kind === 'forearm' && t > 0.62) {
-              // Chunky sculpted clay martial fist at wrist end!
-              rad = shape.rx * 1.48;
-            } else if (shape.kind === 'shin' && t > 0.68) {
-              // Grounded clay foot pad at ankle end!
-              rad = shape.rx * 1.42;
+            // Stratified Golden-Angle cylindrical + rounded hemispherical joint caps
+            const t = ((k + 0.5) / segCount) * 2.0 - 1.0; // -1..+1
+            const ang = k * GOLDEN_ANGLE;
+            const radialLayer = (k % 3 === 0) ? 0.42 : (k % 3 === 1) ? 0.74 : 0.96;
+            const capFactor = Math.max(0, (Math.abs(t) - 0.68) / 0.32);
+            const capEnv = Math.sqrt(Math.max(0.18, 1.0 - capFactor * capFactor));
+            let rad = shape.rx * capEnv;
+            if (shape.kind === 'forearm' && t > 0.60) {
+              rad = shape.rx * 1.44 * Math.max(0.45, capEnv);
+            } else if (shape.kind === 'shin' && t > 0.66) {
+              rad = shape.rx * 1.38 * Math.max(0.48, capEnv);
             }
-            lx = Math.cos(ang) * rad * radFill;
-            lz = Math.sin(ang) * rad * radFill;
+            lx = Math.cos(ang) * rad * radialLayer;
+            lz = Math.sin(ang) * rad * radialLayer;
             ly = t * shape.ry;
           } else if (shape.kind === 'butt') {
-            // Sculpted stop-motion double-cheek clay butt!
-            const [ux, uy, uz] = sampleUnitBall(rng);
+            // Sculpted stop-motion double-cheek clay butt via Golden-Angle packing
+            const halfCheek = Math.max(1, Math.ceil(segCount / 2));
+            const [ux, uy, uz] = sampleFibonacciVolume(Math.floor(k / 2), halfCheek);
             const cheekSign = (k % 2 === 0) ? 1 : -1;
             lx = ux * shape.rx * 0.85 - 0.03 * facing;
             ly = uy * shape.ry;
             lz = uz * (shape.rz * 0.58) + cheekSign * 0.055;
-            cr = Math.min(1, cr * 1.05);
+            cr = Math.min(1, cr * 1.04);
             cg = Math.min(1, cg * 1.02);
           } else if (shape.kind === 'head') {
-            const [ux, uy, uz] = sampleUnitBall(rng);
+            const [ux, uy, uz] = sampleFibonacciVolume(k, segCount);
             lx = ux * shape.rx;
             ly = uy * shape.ry + 0.04;
             lz = uz * shape.rz;
@@ -7779,8 +8710,8 @@ function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
               cr = bandCol[0]; cg = bandCol[1]; cb = bandCol[2];
             }
           } else {
-            // Torso core: tapered athletic clay chest/waist
-            const [ux, uy, uz] = sampleUnitBall(rng);
+            // Torso core: continuous tapered athletic clay chest/waist
+            const [ux, uy, uz] = sampleFibonacciVolume(k, segCount);
             const taper = 0.85 + (uy + 1.0) * 0.14;
             lx = ux * shape.rx * taper;
             ly = uy * shape.ry;
@@ -7854,9 +8785,9 @@ function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
     device.queue.writeBuffer(bonesBuf, 0, boneCpuData);
   }
 
-  function triggerImpact({ pos, radius = 0.48, dir = [1, 0.3, 0], force = 6.5, targetFighter = 1, targetZone = -1, squash = 0.0 }) {
+  function triggerImpact({ pos, radius = 0.48, dir = [1, 0.3, 0], force = 6.5, targetFighter = 1, targetZone = -1, squash = 0.0, detachStrength = 0.0 }) {
     if (pendingImpacts.length >= 2) pendingImpacts.shift();
-    pendingImpacts.push({ pos, radius, dir, force, targetFighter, targetZone, squash });
+    pendingImpacts.push({ pos, radius, dir, force, targetFighter, targetZone, squash, detachStrength });
   }
 
   function setAbsorbState(fighterSlot, { active, pos, radius = 2.8, targetBone = 3, targetZone = 3, strength = 11.5 }) {
@@ -7901,7 +8832,7 @@ function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
     if (imp0) {
       paramsF32[12] = imp0.pos[0]; paramsF32[13] = imp0.pos[1]; paramsF32[14] = imp0.pos[2]; paramsF32[15] = imp0.radius;
       paramsF32[16] = imp0.dir[0]; paramsF32[17] = imp0.dir[1]; paramsF32[18] = imp0.dir[2]; paramsF32[19] = imp0.force;
-      paramsF32[20] = imp0.targetFighter; paramsF32[21] = imp0.targetZone; paramsF32[22] = imp0.squash; paramsF32[23] = 0;
+      paramsF32[20] = imp0.targetFighter; paramsF32[21] = imp0.targetZone; paramsF32[22] = imp0.squash; paramsF32[23] = imp0.detachStrength || 0;
     } else {
       paramsF32.fill(0, 12, 24);
     }
@@ -7910,7 +8841,7 @@ function createClayMpmEngine(gpu, qualityPreset = 'balanced') {
     if (imp1) {
       paramsF32[24] = imp1.pos[0]; paramsF32[25] = imp1.pos[1]; paramsF32[26] = imp1.pos[2]; paramsF32[27] = imp1.radius;
       paramsF32[28] = imp1.dir[0]; paramsF32[29] = imp1.dir[1]; paramsF32[30] = imp1.dir[2]; paramsF32[31] = imp1.force;
-      paramsF32[32] = imp1.targetFighter; paramsF32[33] = imp1.targetZone; paramsF32[34] = imp1.squash; paramsF32[35] = 0;
+      paramsF32[32] = imp1.targetFighter; paramsF32[33] = imp1.targetZone; paramsF32[34] = imp1.squash; paramsF32[35] = imp1.detachStrength || 0;
     } else {
       paramsF32.fill(0, 24, 36);
     }
@@ -8084,7 +9015,7 @@ struct SplatFSOut {
 fn fs_clay_splat(in: SplatVSOut) -> SplatFSOut {
   let r2 = dot(in.quadUV, in.quadUV);
   if (r2 > 1.0) { discard; }
-  let nz = sqrt(max(1.0 - r2, 0.0001));
+  let nz = sqrt(max(1.0 - r2, 0.0001)) * (1.0 - 0.24 * r2 * r2);
   let sphereViewPos = in.viewCenter + vec3<f32>(in.quadUV.x * in.pInfo.x, in.quadUV.y * in.pInfo.x, nz * in.pInfo.x);
   let clip = cam.proj * vec4<f32>(sphereViewPos, 1.0);
   let ndcZ = clamp(clip.z / clip.w, 0.0001, 0.9999);
@@ -8144,7 +9075,7 @@ fn fs_smooth(in: VSOut) -> SmoothOut {
   let z0 = centerD.x;
   let rad = i32(round(sm.dir_invSize.z));
   let invRange = 1.0 / max(sm.dir_invSize.w, 0.02);
-  let invSpatial = 1.0 / max(f32(rad) * 0.65, 1.0);
+  let invSpatial = 1.0 / max(f32(rad) * 0.62, 1.0);
 
   var sumZ = z0;
   var sumDent = centerD.z;
@@ -8257,12 +9188,11 @@ fn clayVoronoi3D(p: vec3<f32>) -> vec2<f32> {
 }
 
 fn clayThumbprint(wp: vec3<f32>) -> vec3<f32> {
-  // Material Maker style domain-warped fingerprint whorls + carved sculptor tool facets
-  let warp = sin(wp.y * 16.0 + wp.z * 14.0) * 0.25;
-  let swirls = sin((wp.x + warp) * 48.0 + sin(wp.y * 36.0 - wp.z * 28.0) * 2.4) * 0.5;
-  let tool = sin((wp.y * 30.0 - wp.x * 21.0) + hash3(floor(wp * 12.0)) * 3.14) * 0.5;
-  let dimple = hash3(floor(wp * 26.0)) - 0.5;
-  return vec3<f32>(swirls * 0.075 + dimple * 0.045, tool * 0.07, (swirls - tool) * 0.058);
+  // Smooth C1-continuous sculptor contour sweeps with subtle plasticine sheen (zero block artifacts)
+  let warp = sin(wp.y * 9.5 + wp.z * 8.0) * 0.18;
+  let swirls = sin((wp.x + warp) * 26.0 + sin(wp.y * 19.0 - wp.z * 16.0) * 1.4);
+  let tool = sin(wp.y * 17.5 - wp.x * 13.0 + cos(wp.z * 14.0) * 0.9);
+  return vec3<f32>(swirls * 0.018, tool * 0.015, (swirls - tool) * 0.012);
 }
 
 fn sampleShadow(wp: vec3<f32>, N: vec3<f32>) -> f32 {
@@ -8285,27 +9215,28 @@ fn fs_shade(in: VSOut) -> ShadeOut {
   if (dC.y < 0.5) { discard; }
 
   let px = sh.screenInv.xy;
+  let stepPx = px * 1.85;
   let zC = dC.x;
   let vC = viewPosFromLinearDepth(in.uv, zC);
 
-  let dR = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv + vec2<f32>(px.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
-  let dL = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv - vec2<f32>(px.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
-  let dU = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv - vec2<f32>(0.0, px.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
-  let dD = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv + vec2<f32>(0.0, px.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
+  let dR = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv + vec2<f32>(stepPx.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
+  let dL = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv - vec2<f32>(stepPx.x, 0.0), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
+  let dU = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv - vec2<f32>(0.0, stepPx.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
+  let dD = textureSampleLevel(clayDepthTex, linSamp, clamp(in.uv + vec2<f32>(0.0, stepPx.y), vec2<f32>(0.0), vec2<f32>(1.0)), 0.0);
 
-  // Pick continuous neighbor side to keep crisp blobby outer edges without black haloing
+  // Pick continuous neighbor side to keep silky-smooth continuous blobby surfaces
   var dxV = vec3<f32>(0.02, 0.0, 0.0);
-  if (dR.y > 0.5 && abs(dR.x - zC) < 0.35) {
-    dxV = viewPosFromLinearDepth(in.uv + vec2<f32>(px.x, 0.0), dR.x) - vC;
-  } else if (dL.y > 0.5 && abs(dL.x - zC) < 0.35) {
-    dxV = vC - viewPosFromLinearDepth(in.uv - vec2<f32>(px.x, 0.0), dL.x);
+  if (dR.y > 0.5 && abs(dR.x - zC) < 0.38) {
+    dxV = viewPosFromLinearDepth(in.uv + vec2<f32>(stepPx.x, 0.0), dR.x) - vC;
+  } else if (dL.y > 0.5 && abs(dL.x - zC) < 0.38) {
+    dxV = vC - viewPosFromLinearDepth(in.uv - vec2<f32>(stepPx.x, 0.0), dL.x);
   }
 
   var dyV = vec3<f32>(0.0, 0.02, 0.0);
-  if (dU.y > 0.5 && abs(dU.x - zC) < 0.35) {
-    dyV = viewPosFromLinearDepth(in.uv - vec2<f32>(0.0, px.y), dU.x) - vC;
-  } else if (dD.y > 0.5 && abs(dD.x - zC) < 0.35) {
-    dyV = vC - viewPosFromLinearDepth(in.uv + vec2<f32>(0.0, px.y), dD.x);
+  if (dU.y > 0.5 && abs(dU.x - zC) < 0.38) {
+    dyV = viewPosFromLinearDepth(in.uv - vec2<f32>(0.0, stepPx.y), dU.x) - vC;
+  } else if (dD.y > 0.5 && abs(dD.x - zC) < 0.38) {
+    dyV = vC - viewPosFromLinearDepth(in.uv + vec2<f32>(0.0, stepPx.y), dD.x);
   }
 
   var nView = cross(dxV, dyV);
@@ -8317,11 +9248,11 @@ fn fs_shade(in: VSOut) -> ShadeOut {
   let rotInv = mat3x3<f32>(sh.invView[0].xyz, sh.invView[1].xyz, sh.invView[2].xyz);
   let dent = clamp(dC.z, 0.0, 1.0);
   let isLoose = dC.w > 0.5;
-  let vor = clayVoronoi3D(worldPos * 9.5);
-  let crackMask = smoothstep(0.095, 0.014, vor.y) * smoothstep(0.10, 0.62, dent);
+  let vor = clayVoronoi3D(worldPos * 8.5);
+  let crackMask = smoothstep(0.085, 0.014, vor.y) * smoothstep(0.45, 0.85, dent);
 
   var N = normalize(rotInv * nView);
-  N = normalize(N + clayThumbprint(worldPos) + vec3<f32>(0.0, -crackMask * 0.22, 0.0));
+  N = normalize(N + clayThumbprint(worldPos) + vec3<f32>(0.0, -crackMask * 0.18, 0.0));
 
   let V = normalize(sh.eyePos_time.xyz - worldPos);
   let L = normalize(sh.sunDir_pad.xyz);
@@ -8334,20 +9265,21 @@ fn fs_shade(in: VSOut) -> ShadeOut {
   var albedo = colSample.rgb;
   let morphGlow = colSample.a;
 
-  // Freshly dented or fractured clay darkens along Voronoi cracks + turns damper & glossier inside craters
-  albedo = mix(albedo, albedo * vec3<f32>(0.74, 0.65, 0.60), dent * 0.52);
-  albedo = mix(albedo, albedo * 0.32 + vec3<f32>(0.08, 0.025, 0.015), crackMask * 0.82);
+  // Dented areas compress into darker satin clay craters; heavy repeating hits open hairline fracture seams
+  let dentPocket = smoothstep(0.08, 0.65, dent);
+  albedo = mix(albedo, albedo * vec3<f32>(0.72, 0.62, 0.56), dentPocket * 0.55);
+  albedo = mix(albedo, albedo * 0.35 + vec3<f32>(0.07, 0.025, 0.015), crackMask * 0.78);
 
   // Stop-motion warm wax/plasticine wrap diffuse + controlled subsurface scattering
-  let wrapDiff = clamp((NdotL + 0.34) / 1.34, 0.0, 1.0);
+  let wrapDiff = clamp((NdotL + 0.36) / 1.36, 0.0, 1.0);
   let sss = pow(clamp(1.0 - NdotV, 0.0, 1.0), 2.3) * (0.28 + 0.72 * clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0));
-  let rough = mix(0.62, 0.20, clamp(dent * 0.72 + crackMask * 0.25 + select(0.0, 0.16, isLoose), 0.0, 1.0));
-  let specPow = mix(18.0, 64.0, 1.0 - rough);
-  let spec = pow(max(dot(N, H), 0.0), specPow) * mix(0.14, 0.48, 1.0 - rough) * shadow;
+  let rough = mix(0.48, 0.22, clamp(dent * 0.68 + crackMask * 0.25 + select(0.0, 0.14, isLoose), 0.0, 1.0));
+  let specPow = mix(22.0, 58.0, 1.0 - rough);
+  let spec = pow(max(dot(N, H), 0.0), specPow) * mix(0.16, 0.45, 1.0 - rough) * shadow;
 
-  // Sculpted cavity AO from local depth curvature + procedural fracture seam occlusion
+  // Sculpted cavity AO from local depth curvature + fracture seam occlusion
   let lap = abs((dR.x + dL.x + dU.x + dD.x) * 0.25 - zC);
-  let cavityAO = clamp(1.0 - lap * 2.2 - dent * 0.22 - crackMask * 0.36, 0.34, 1.0);
+  let cavityAO = clamp(1.0 - lap * 1.9 - dentPocket * 0.26 - crackMask * 0.34, 0.34, 1.0);
 
   let hemi = mix(sh.ambient_invSize.rgb * 0.45, sh.ambient_invSize.rgb * 1.12 + vec3<f32>(0.09, 0.08, 0.07), N.y * 0.5 + 0.5);
   var col = albedo * (sh.sunColor_pad.rgb * wrapDiff * (0.30 + 0.70 * shadow) + hemi) * cavityAO;
@@ -8378,6 +9310,8 @@ function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
   const camUniformBuf = device.createBuffer({ size: 288, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const smoothHBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const smoothVBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const smoothH2Buf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const smoothV2Buf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const shadeUniformBuf = device.createBuffer({ size: 336, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
 
   const splatMod = device.createShaderModule({ label: 'clay_splat_wgsl', code: CLAY_SPLAT_WGSL });
@@ -8444,6 +9378,8 @@ function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
   let splatBg = null;
   let smoothBgH = null;
   let smoothBgV = null;
+  let smoothBgH2 = null;
+  let smoothBgV2 = null;
   let shadeBg = null;
 
   function ensureBindGroups() {
@@ -8479,6 +9415,24 @@ function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
           { binding: 3, resource: linearSamp },
         ],
       });
+      smoothBgH2 = device.createBindGroup({
+        layout: smoothPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: smoothH2Buf } },
+          { binding: 1, resource: t.clayDepthAView },
+          { binding: 2, resource: t.clayColorAView },
+          { binding: 3, resource: linearSamp },
+        ],
+      });
+      smoothBgV2 = device.createBindGroup({
+        layout: smoothPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: smoothV2Buf } },
+          { binding: 1, resource: t.clayDepthBView },
+          { binding: 2, resource: t.clayColorBView },
+          { binding: 3, resource: linearSamp },
+        ],
+      });
       shadeBg = device.createBindGroup({
         layout: shadePipe.getBindGroupLayout(0),
         entries: [
@@ -8499,6 +9453,8 @@ function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
   const shadeData = new Float32Array(84);
   const smoothHData = new Float32Array(4);
   const smoothVData = new Float32Array(4);
+  const smoothH2Data = new Float32Array(4);
+  const smoothV2Data = new Float32Array(4);
 
   function prepareFrame(camera, envInfo, time, efficiencyMode = false) {
     ensureBindGroups();
@@ -8509,9 +9465,9 @@ function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
     mat4.invert(invView, view);
     mat4.invert(invProj, proj);
 
-    // Crisp sculpted stop-motion clay particle sizing (auto-compensates from 1400 Eco up to 16384 Cloud Ultra!)
+    // Generous metaball splat overlap so adjacent particles fuse into continuous cohesive clay!
     const count = mpmEngine.getParticleCount();
-    const baseRadius = count <= 1600 ? 0.088 : count <= 2600 ? 0.074 : count <= 4200 ? 0.065 : count <= 8500 ? 0.056 : 0.044;
+    const baseRadius = count <= 1600 ? 0.118 : count <= 2600 ? 0.102 : count <= 4200 ? 0.090 : count <= 8500 ? 0.076 : 0.058;
 
     camData.set(view, 0);
     camData.set(proj, 16);
@@ -8521,12 +9477,19 @@ function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
     camData[68] = gpu.width; camData[69] = gpu.height; camData[70] = 1 / gpu.width; camData[71] = 1 / gpu.height;
     device.queue.writeBuffer(camUniformBuf, 0, camData);
 
-    const smoothRadius = efficiencyMode ? 2.0 : gpu.isFallback ? 3.0 : 4.0;
-    const stepScale = efficiencyMode ? 1.0 : 1.15;
-    smoothHData[0] = stepScale / gpu.width; smoothHData[1] = 0; smoothHData[2] = smoothRadius; smoothHData[3] = 0.20;
-    smoothVData[0] = 0; smoothVData[1] = stepScale / gpu.height; smoothVData[2] = smoothRadius; smoothVData[3] = 0.20;
+    // Pass 1: Wide macro sphere fusion (covers +/-12..14px)
+    const smoothRadius = 6.0;
+    const stepScale = efficiencyMode ? 2.1 : 2.35;
+    smoothHData[0] = stepScale / gpu.width; smoothHData[1] = 0; smoothHData[2] = smoothRadius; smoothHData[3] = 0.28;
+    smoothVData[0] = 0; smoothVData[1] = stepScale / gpu.height; smoothVData[2] = smoothRadius; smoothVData[3] = 0.28;
     device.queue.writeBuffer(smoothHBuf, 0, smoothHData);
     device.queue.writeBuffer(smoothVBuf, 0, smoothVData);
+
+    // Pass 2: Silky sculptor micro-polish
+    smoothH2Data[0] = 1.05 / gpu.width; smoothH2Data[1] = 0; smoothH2Data[2] = 4.0; smoothH2Data[3] = 0.18;
+    smoothV2Data[0] = 0; smoothV2Data[1] = 1.05 / gpu.height; smoothV2Data[2] = 4.0; smoothV2Data[3] = 0.18;
+    device.queue.writeBuffer(smoothH2Buf, 0, smoothH2Data);
+    device.queue.writeBuffer(smoothV2Buf, 0, smoothV2Data);
 
     shadeData.set(invView, 0);
     shadeData.set(proj, 16);
@@ -8569,32 +9532,56 @@ function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
     splatPass.draw(6, mpmEngine.getParticleCount());
     splatPass.end();
 
-    // Pass B: Bilateral curvature-flow smoothing (H -> V ping-pong) to form seamless blobby metaball clay!
-    const iters = efficiencyMode || gpu.isFallback ? 1 : 2;
-    for (let i = 0; i < iters; i++) {
-      const hPass = encoder.beginRenderPass({
-        label: 'clay_smooth_h',
+    // Pass B1: Wide Macro Sphere Fusion (H -> V)
+    const hPass1 = encoder.beginRenderPass({
+      label: 'clay_smooth_h1',
+      colorAttachments: [
+        { view: t.clayDepthBView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 100, g: 0, b: 0, a: 0 } },
+        { view: t.clayColorBView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
+      ],
+    });
+    hPass1.setPipeline(smoothPipe);
+    hPass1.setBindGroup(0, smoothBgH);
+    hPass1.draw(3);
+    hPass1.end();
+
+    const vPass1 = encoder.beginRenderPass({
+      label: 'clay_smooth_v1',
+      colorAttachments: [
+        { view: t.clayDepthAView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 100, g: 0, b: 0, a: 0 } },
+        { view: t.clayColorAView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
+      ],
+    });
+    vPass1.setPipeline(smoothPipe);
+    vPass1.setBindGroup(0, smoothBgV);
+    vPass1.draw(3);
+    vPass1.end();
+
+    // Pass B2: Fine Silky Polish (H -> V on hardware GPUs when not in Efficiency Mode)
+    if (!efficiencyMode && !gpu.isFallback) {
+      const hPass2 = encoder.beginRenderPass({
+        label: 'clay_smooth_h2',
         colorAttachments: [
           { view: t.clayDepthBView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 100, g: 0, b: 0, a: 0 } },
           { view: t.clayColorBView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
         ],
       });
-      hPass.setPipeline(smoothPipe);
-      hPass.setBindGroup(0, smoothBgH);
-      hPass.draw(3);
-      hPass.end();
+      hPass2.setPipeline(smoothPipe);
+      hPass2.setBindGroup(0, smoothBgH2);
+      hPass2.draw(3);
+      hPass2.end();
 
-      const vPass = encoder.beginRenderPass({
-        label: 'clay_smooth_v',
+      const vPass2 = encoder.beginRenderPass({
+        label: 'clay_smooth_v2',
         colorAttachments: [
           { view: t.clayDepthAView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 100, g: 0, b: 0, a: 0 } },
           { view: t.clayColorAView, loadOp: 'clear', storeOp: 'store', clearValue: { r: 0, g: 0, b: 0, a: 0 } },
         ],
       });
-      vPass.setPipeline(smoothPipe);
-      vPass.setBindGroup(0, smoothBgV);
-      vPass.draw(3);
-      vPass.end();
+      vPass2.setPipeline(smoothPipe);
+      vPass2.setBindGroup(0, smoothBgV2);
+      vPass2.draw(3);
+      vPass2.end();
     }
   }
 
@@ -8614,6 +9601,8 @@ function createClayRenderer(gpu, mpmEngine, arenaRenderer) {
       camUniformBuf.destroy();
       smoothHBuf.destroy();
       smoothVBuf.destroy();
+      smoothH2Buf.destroy();
+      smoothV2Buf.destroy();
       shadeUniformBuf.destroy();
     },
   };
@@ -11777,6 +12766,48 @@ function createEffekseerVfxRenderer(gpu) {
     totalEmitted += 1;
   }
 
+  function emitDent({ pos = [0, 1.1, 0], dir = [1, 0, 0], dentDepth = 0.3, collapsed = false, color = [1.4, 1.15, 0.9] } = {}) {
+    const dx = dir[0] || 0.35;
+    pushRing({
+      x: pos[0],
+      y: Math.max(0.18, pos[1]),
+      z: pos[2] + 0.08,
+      nx: dx * 0.28,
+      ny: collapsed ? 0.65 : 0.14,
+      nz: 1.0,
+      startR: 0.12,
+      endR: collapsed ? 1.35 : 0.68 + dentDepth * 0.28,
+      maxLife: collapsed ? 0.30 : 0.18,
+      r: collapsed ? 2.4 : color[0],
+      g: collapsed ? 1.35 : color[1],
+      b: collapsed ? 0.55 : color[2],
+      a: collapsed ? 0.92 : 0.58,
+      additive: collapsed ? 0.85 : 0.45,
+    });
+    if (collapsed) {
+      const count = activeEfficiency ? 2 : 4;
+      for (let i = 0; i < count; i++) {
+        pushParticle({
+          x: pos[0] + (Math.random() - 0.5) * 0.12,
+          y: Math.max(0.12, pos[1]),
+          z: pos[2] + 0.06,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: 0.8 + Math.random() * 1.8,
+          vz: (Math.random() - 0.5) * 2.2,
+          maxLife: 0.24,
+          size: 0.072,
+          stretch: 1.2,
+          r: color[0],
+          g: color[1],
+          b: color[2],
+          a: 0.85,
+          mode: 3,
+          additive: 0.25,
+        });
+      }
+    }
+  }
+
   function emitHit({ pos = [0, 1.1, 0], dir = [1, 0, 0], heavy = false, color = [2.6, 1.45, 0.48] } = {}) {
     const count = activeEfficiency ? (heavy ? 10 : 5) : (heavy ? 24 : 12);
     const speedBase = heavy ? 7.8 : 5.4;
@@ -12472,6 +13503,7 @@ function createEffekseerVfxRenderer(gpu) {
   }
 
   return {
+    emitDent,
     emitHit,
     emitParry,
     emitBlock,
@@ -12731,8 +13763,8 @@ function buildVoronoiRubbleMesh(radius = 0.085) {
   for (let i = 0; i < positions.length; i++) {
     const p = positions[i];
     const cell = fnl.GetNoise(p[0] * 1.6, p[1] * 1.6, p[2] * 1.6);
-    const scale = radius * (0.76 + 0.42 * (cell + 0.5));
-    positions[i] = [p[0] * scale, p[1] * scale * 0.86, p[2] * scale];
+    const scale = radius * (0.84 + 0.22 * (cell + 0.5));
+    positions[i] = [p[0] * scale, p[1] * scale * 0.76, p[2] * scale];
   }
 
   const indices = new Uint16Array(tris.length * 3);
@@ -13747,12 +14779,15 @@ function evaluateClaySkeleton(fighter, time) {
   // Build 12 BoneTransform descriptors for the WebGPU MLS-MPM clay particle shader!
   const sqBody = fighter.bodySquash || 0;
   const mkBone = (a, b, limbKey, extraMorph = 1.0, extraSquash = 0.0) => {
-    const basis = makeBasisFromSegment(a, b);
     const l = limbs[limbKey];
+    const sag = (l?.dentSag ?? 0) * 0.13;
+    const sa = sag > 0.001 ? [a[0], Math.max(0.04, a[1] - sag), a[2]] : a;
+    const sb = sag > 0.001 ? [b[0], Math.max(0.04, b[1] - sag), b[2]] : b;
+    const basis = makeBasisFromSegment(sa, sb);
     return {
       ...basis,
       morphScale: (l?.morphScale ?? 1.0) * extraMorph,
-      squash: clamp((l?.squash ?? 0) + sqBody + extraSquash, 0, 0.75),
+      squash: clamp((l?.squash ?? 0) + (l?.dents ?? 0) * 0.16 + sqBody + extraSquash, 0, 0.75),
       intact: l ? Boolean(l.intact) : true,
     };
   };
@@ -14704,6 +15739,8 @@ function createLimbMap() {
       mass: 100,
       intact: true,
       dents: 0,
+      dentSag: 0,
+      sameSpotStreak: 0,
       morphScale: 1.0,
       squash: 0,
       patchworkCount: 0,
@@ -14723,6 +15760,7 @@ function createFighterState(slot, archetypeId) {
     vel: [0, 0, 0],
     facing: slot === 0 ? 1 : -1,
     limbs: createLimbMap(),
+    lastDentedZone: null,
     // Core integrity mirrors overall structural clay health (0..1000 display scale for familiar HUD clarity)
     hp: 1000,
     maxHp: 1000,
@@ -14967,10 +16005,10 @@ function createClayCombatEngine(events = {}) {
     return bestZone;
   }
 
-  function applyHit(attacker, defender, move, hitPos) {
+  function applyHit(attacker, defender, move, hitPos, overrideZone = null) {
     const archA = getArchetype(attacker.archetypeId);
     const dmgScale = archA.powerMult;
-    const targetZone = selectHitZone(attacker, defender, move, hitPos);
+    const targetZone = overrideZone && defender.limbs[overrideZone] ? overrideZone : selectHitZone(attacker, defender, move, hitPos);
 
     // 1. Perfect Parry Check!
     if (defender.parryWindowFrames > 0) {
@@ -15017,9 +16055,15 @@ function createClayCombatEngine(events = {}) {
 
     // 3. Direct Localized Clay Impact!!
     const limbObj = defender.limbs[targetZone];
-    const limbLoss = Math.round(move.limbDamage * dmgScale);
-    const coreLoss = Math.round(move.coreDamage * dmgScale);
     const prevIntact = limbObj.intact;
+    const prevDents = limbObj.dents;
+    const isSameSpot = defender.lastDentedZone === targetZone && prevDents >= 0.15;
+    defender.lastDentedZone = targetZone;
+    limbObj.sameSpotStreak = isSameSpot ? (limbObj.sameSpotStreak + 1) : 1;
+
+    const dentFatigue = (move.charged ? 1.0 : 0.58) + prevDents * 0.90 + (isSameSpot ? 0.22 : 0);
+    const limbLoss = Math.round(move.limbDamage * dmgScale * dentFatigue);
+    const coreLoss = Math.round(move.coreDamage * dmgScale * (move.charged ? 1.0 : 0.65 + prevDents * 0.55));
     triggerOzzHitFlinch(defender, targetZone, attacker.facing, move.charged ? 1.35 : 0.85);
 
     // In showcase mode, allow dramatic limb loss & regrowth without killing fighters permanently!
@@ -15034,16 +16078,20 @@ function createClayCombatEngine(events = {}) {
       limbObj.mass = Math.max(0, limbObj.mass - limbLoss);
     }
     defender.limbs.core.mass = Math.max(minCore, defender.limbs.core.mass - coreLoss);
-    limbObj.dents = clamp(limbObj.dents + (move.charged ? 0.45 : 0.22), 0, 1);
 
-    // Knock clay particles onto arena floor pool (can be vacuumed up later for patchwork regrowth!)
-    looseClayPool = Math.min(400, looseClayPool + limbLoss * 0.75 + coreLoss * 0.45);
-    recastNav.recordClayDrop(hitPos[0], (limbLoss * 0.75 + coreLoss * 0.45) * 0.12);
+    // Accumulate localized denting & downward clay slump; same-spot hits cave inward!
+    const dentGain = (move.charged ? 0.42 : 0.24) + (isSameSpot ? 0.10 : 0);
+    limbObj.dents = clamp(prevDents + dentGain, 0, 1);
+    limbObj.dentSag = clamp((limbObj.dentSag || 0) + (isSameSpot ? 0.16 : 0.06) + (move.charged ? 0.14 : 0), 0, 0.65);
+    limbObj.squash = clamp(limbObj.squash + Math.max(move.squash, 0.14 + prevDents * 0.16), 0, 0.75);
 
-    // Physical Clay Squash (huge on Sumo Butt Slam & Bowling-Ball Headbutt!)
-    if (move.squash > 0.25) {
+    const isHardPunch = Boolean(move.charged || move.impactForce >= 9.5);
+    const dentCollapsed = !move.launches && ((isSameSpot && limbObj.dents >= 0.65 && limbObj.sameSpotStreak >= 2) || prevDents >= 0.72);
+
+    if (dentCollapsed) {
+      defender.bodySquash = clamp(defender.bodySquash + 0.38, 0, 0.75);
+    } else if (move.squash > 0.25) {
       defender.bodySquash = clamp(defender.bodySquash + move.squash * 0.9, 0, 0.72);
-      limbObj.squash = clamp(limbObj.squash + move.squash, 0, 0.75);
     }
 
     // Check Localized Limb Detachment!
@@ -15084,17 +16132,35 @@ function createClayCombatEngine(events = {}) {
       }
     }
 
+    // Only knock clay onto the floor on hard punches, heavily fatigued spots, or full limb detachment!
+    const clayShearedOff = isHardPunch || dentCollapsed || prevDents >= 0.72 || severedLimb !== null;
+    if (clayShearedOff) {
+      const dropAmt = limbLoss * 0.75 + coreLoss * 0.45;
+      looseClayPool = Math.min(400, looseClayPool + dropAmt);
+      recastNav.recordClayDrop(hitPos[0], dropAmt * 0.12);
+    }
+    const detachStrength = severedLimb
+      ? 0.60
+      : isHardPunch
+        ? clamp(0.24 + prevDents * 0.24, 0.24, 0.48)
+        : clayShearedOff
+          ? 0.22
+          : 0.0;
+
     syncHpFromLimbs(defender);
 
     // Stun, Knockback, Launch, Combo & Ki
-    defender.hitstunFrames = move.hitstun;
+    defender.hitstunFrames = dentCollapsed ? Math.max(move.hitstun, 30) : move.hitstun;
     defender.moveId = null;
     defender.activeHitbox = null;
     defender.chargingLimb = null;
     defender.chargeRatio = 0;
     defender.isAbsorbing = false;
     defender.animFrame = 0;
-    defender.animState = move.launches ? 'launched' : 'hitstun';
+    defender.animState = dentCollapsed ? 'knockdown' : move.launches ? 'launched' : 'hitstun';
+    if (dentCollapsed) {
+      events.onCallout?.({ slot: attacker.id, text: 'DENT CAVED IN!', subtext: 'SAME SPOT COLLAPSED', kind: 'crush' });
+    }
     defender.vel[0] = attacker.facing * move.knockback[0];
     if (move.knockback[1] > 0) {
       defender.vel[1] = Math.max(defender.vel[1], move.knockback[1]);
@@ -15133,6 +16199,12 @@ function createClayCombatEngine(events = {}) {
       impactForce: move.impactForce,
       squash: move.squash,
       severedLimb,
+      clayShearedOff,
+      detachStrength,
+      dentCollapsed,
+      dentDepth: limbObj.dents,
+      dentSag: limbObj.dentSag,
+      sameSpotStreak: limbObj.sameSpotStreak,
       attackerColor: attacker.clayRgb,
       defenderColor: defender.clayRgb,
       isButtSlam: move.limb === 'butt' && move.charged,
@@ -15205,6 +16277,7 @@ function createClayCombatEngine(events = {}) {
         l.morphScale += (1.0 - l.morphScale) * clamp(dt * 10, 0, 1);
       }
       l.squash = Math.max(0, l.squash - dt * 0.9);
+      l.dentSag = Math.max(0, (l.dentSag || 0) - dt * 0.035);
     }
 
     if (f.hitstopFrames > 0) {
@@ -15282,6 +16355,7 @@ function createClayCombatEngine(events = {}) {
             const wasBroken = !tgt.intact;
             tgt.mass = clamp(tgt.mass + pull * 1.15, 0, 100);
             tgt.dents = Math.max(0, tgt.dents - dt * 0.5);
+            tgt.dentSag = Math.max(0, (tgt.dentSag || 0) - dt * 0.55);
             tgt.patchworkCount += pull * 0.1;
             if (wasBroken && tgt.mass >= 35) {
               tgt.intact = true;
@@ -15599,6 +16673,17 @@ function createClayCombatEngine(events = {}) {
     const f = fighters[slot];
     const opp = fighters[1 - slot];
     if (!f || !opp) return false;
+    if (action === 'hitSpot') {
+      const zone = opts.zone || opts.limb || 'lArm';
+      const move = resolveMoveForLimb(opts.attackerLimb || 'lArm', { charged: Boolean(opts.charged), isGrounded: true });
+      const jointKey = zone === 'lArm' ? 'handL' : zone === 'rArm' ? 'handR' : zone === 'head' ? 'head' : zone === 'butt' ? 'butt' : 'chest';
+      const jointPos = f.joints?.[jointKey];
+      const hitPos = jointPos ? [...jointPos] : [f.pos[0], 1.05, 0];
+      f.isGuarding = false;
+      f.parryWindowFrames = 0;
+      applyHit(opp, f, move, hitPos, zone);
+      return true;
+    }
     if (action === 'sever' && opts.limb && f.limbs[opts.limb]) {
       f.limbs[opts.limb].mass = 0;
       f.limbs[opts.limb].intact = false;
@@ -16854,8 +17939,9 @@ function createClayHudController(callbacks = {}) {
 
 });
 
-__define("src/main.js", function(require, exports, module) {
+__define("src/gameBoot.js", function(require, exports, module) {
 Object.defineProperty(exports, '__esModule', { value: true });
+Object.defineProperty(exports, "bootWebGpuGame", { enumerable: true, get: () => bootWebGpuGame });
 /**
  * KURO: CLAYSTORM — Native WebGPU Entrypoint & Frame Orchestrator
  * Unifies:
@@ -16887,7 +17973,7 @@ const VALID_STAGES = new Set(['shrine', 'courtyard', 'sanctum']);
 const VALID_WEAVES = new Set(['silk', 'linen', 'denim']);
 const VALID_DIFFS = new Set(['novice', 'adept', 'master']);
 
-async function boot() {
+async function bootWebGpuGame(launchOpts = {}) {
   const canvas = document.getElementById('game-canvas');
   const sound = createClaySoundEngine();
 
@@ -16923,9 +18009,20 @@ async function boot() {
     reducedMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false,
   };
 
+  if (typeof launchOpts.efficiencyMode === 'boolean') {
+    selection.efficiencyMode = launchOpts.efficiencyMode;
+    selection.quality = launchOpts.efficiencyMode
+      ? 'efficient'
+      : (urlQuality && urlQuality !== 'efficient' ? urlQuality : (cloudHost ? 'cloudUltra' : 'balanced'));
+    if (!cloudHost) {
+      try { localStorage.setItem('kuro_claystorm_efficiency', launchOpts.efficiencyMode ? '1' : '0'); } catch {}
+    }
+  }
+
   let screen = 'title';
   let paused = false;
   let hiddenPaused = false;
+  let capturingFrame = false;
   let impactPulse = 0;
   let lastPulseAt = 0;
   let simTime = 0;
@@ -17184,7 +18281,7 @@ async function boot() {
       emitSfx('whoosh', [weight]);
     },
     onHit(info) {
-      // Blast real GPU MLS-MPM clay particles directly off the exact 3D impact spot + permanent denting!
+      // Sculpt real GPU MLS-MPM clay dents inward on impact; only hard strikes shear clay chunks off
       mpm.triggerImpact({
         pos: info.pos,
         radius: info.impactRadius,
@@ -17193,22 +18290,33 @@ async function boot() {
         targetFighter: info.defender,
         targetZone: info.targetZoneIndex,
         squash: info.squash,
+        detachStrength: info.detachStrength || 0,
       });
       // Stain opponent's TinyNeDO tunic/sash with clay splatter!
       nedo.addClaySplatterStain(info.defender, info.attackerColor, info.move.charged ? 0.85 : 0.45);
-      vfx.emitHit({
-        pos: info.pos,
-        dir: info.dir,
-        heavy: Boolean(info.move?.charged || info.isButtSlam),
-        color: info.attacker === 0 ? [2.8, 1.35, 0.45] : [0.85, 2.2, 3.2],
-      });
-      debris.spawnRubbleBurst({
-        pos: info.pos,
-        count: info.move?.charged ? 6 : 3,
-        color: info.defenderColor,
-        spread: info.move?.charged ? 1.35 : 0.95,
-        ownerSlot: info.defender,
-      });
+      if (info.clayShearedOff) {
+        vfx.emitHit({
+          pos: info.pos,
+          dir: info.dir,
+          heavy: Boolean(info.move?.charged || info.isButtSlam),
+          color: info.attacker === 0 ? [2.8, 1.35, 0.45] : [0.85, 2.2, 3.2],
+        });
+        debris.spawnRubbleBurst({
+          pos: info.pos,
+          count: info.move?.charged ? 5 : 3,
+          color: info.defenderColor,
+          spread: info.move?.charged ? 1.15 : 0.85,
+          ownerSlot: info.defender,
+        });
+      } else {
+        vfx.emitDent({
+          pos: info.pos,
+          dir: info.dir,
+          dentDepth: info.dentDepth || 0.3,
+          collapsed: Boolean(info.dentCollapsed),
+          color: [info.defenderColor[0] * 1.4, info.defenderColor[1] * 1.4, info.defenderColor[2] * 1.4],
+        });
+      }
       const hitWeight = info.move.charged ? 1.0 : 0.55;
       sound.playClayHit(hitWeight, info.isButtSlam);
       emitSfx('clayHit', [hitWeight, Boolean(info.isButtSlam)]);
@@ -17660,9 +18768,13 @@ async function boot() {
   window.addEventListener('orientationchange', () => setTimeout(handleResize, 60));
   handleResize();
 
-  hud.setScreen('title');
-  hud.syncSelection(selection);
-  combat.setShowcase(selection.p1Archetype, selection.p2Archetype);
+  if (launchOpts.mode && VALID_MODES.has(launchOpts.mode)) {
+    startActiveMode(launchOpts.mode);
+  } else {
+    hud.setScreen('title');
+    hud.syncSelection(selection);
+    combat.setShowcase(selection.p1Archetype, selection.p2Archetype);
+  }
 
   // Expose Cloud GPU host bridge
   window.__CLOUD_BRIDGE__ = {
@@ -17720,7 +18832,18 @@ async function boot() {
           animState: f.animState,
           pos: [Number(f.pos[0].toFixed(2)), Number(f.pos[1].toFixed(2)), Number(f.pos[2].toFixed(2))],
           limbs: Object.fromEntries(
-            Object.entries(f.limbs).map(([k, v]) => [k, { mass: Math.round(v.mass), intact: v.intact, morphScale: Number(v.morphScale.toFixed(2)), patchworkCount: Math.round(v.patchworkCount) }])
+            Object.entries(f.limbs).map(([k, v]) => [
+              k,
+              {
+                mass: Math.round(v.mass),
+                intact: v.intact,
+                morphScale: Number(v.morphScale.toFixed(2)),
+                patchworkCount: Math.round(v.patchworkCount),
+                dents: Number((v.dents || 0).toFixed(2)),
+                dentSag: Number((v.dentSag || 0).toFixed(2)),
+                sameSpotStreak: v.sameSpotStreak || 0,
+              },
+            ])
           ),
         })),
       };
@@ -17746,10 +18869,15 @@ async function boot() {
       startActiveMode(m);
     },
     async captureGpuFrame(w = 640, h = 360) {
-      const enc = gpu.device.createCommandEncoder({ label: 'debug_capture' });
-      arena.encodePostCapturePass(enc);
-      gpu.device.queue.submit([enc.finish()]);
-      return gpu.readPostPixels(w, h);
+      capturingFrame = true;
+      try {
+        const enc = gpu.device.createCommandEncoder({ label: 'debug_capture' });
+        arena.encodePostCapturePass(enc);
+        gpu.device.queue.submit([enc.finish()]);
+        return await gpu.readPostPixels(w, h);
+      } finally {
+        capturingFrame = false;
+      }
     },
   };
 
@@ -17758,7 +18886,7 @@ async function boot() {
     const rawDt = Math.min(0.05, Math.max(0.001, (nowMs - lastRafMs) / 1000));
     lastRafMs = nowMs;
 
-    if (hiddenPaused) return;
+    if (hiddenPaused || capturingFrame) return;
 
     fpsAccum += rawDt;
     fpsFrames += 1;
@@ -17883,8 +19011,6 @@ async function boot() {
 
   requestAnimationFrame(tick);
 }
-
-boot();
 
 });
 

@@ -233,8 +233,8 @@ function buildVoronoiRubbleMesh(radius = 0.085) {
   for (let i = 0; i < positions.length; i++) {
     const p = positions[i];
     const cell = fnl.GetNoise(p[0] * 1.6, p[1] * 1.6, p[2] * 1.6);
-    const scale = radius * (0.76 + 0.42 * (cell + 0.5));
-    positions[i] = [p[0] * scale, p[1] * scale * 0.86, p[2] * scale];
+    const scale = radius * (0.84 + 0.22 * (cell + 0.5));
+    positions[i] = [p[0] * scale, p[1] * scale * 0.76, p[2] * scale];
   }
 
   const indices = new Uint16Array(tris.length * 3);

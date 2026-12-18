@@ -1,5 +1,5 @@
 /**
- * Procedural Web Audio Clay Foley, NeDO Cloth Whooshes & Stop-Motion Percussion Engine
+ * Procedural Web Audio Wet-Porcelain Clay Foley & Stop-Motion Percussion Engine
  * 100% Web Audio synthesis (zero external files), safe no-op in headless/locked environments.
  * Signature sounds:
  *   - Wet clay slap / squishy splat impacts (`playClayHit`)

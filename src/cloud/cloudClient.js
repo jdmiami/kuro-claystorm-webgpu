@@ -738,8 +738,7 @@ function createCloudClient() {
     }
 
     if (els.chipParticles) {
-      const cnt = hs.mpmParticleCount;
-      els.chipParticles.textContent = cnt ? `${(cnt / 1000).toFixed(1)}K MPM` : state.efficiencyMode ? '1.4K MPM' : '16.4K MPM';
+      els.chipParticles.textContent = state.efficiencyMode ? 'CLAY-2.5D Eco' : 'CLAY-2.5D HD';
     }
 
     document.querySelectorAll('[data-cloud-p1]').forEach((b) => {
@@ -747,9 +746,6 @@ function createCloudClient() {
     });
     document.querySelectorAll('[data-cloud-p2]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.cloudP2 === hs.p2Archetype));
-    });
-    document.querySelectorAll('[data-cloud-weave]').forEach((b) => {
-      b.setAttribute('aria-pressed', String(b.dataset.cloudWeave === hs.weave));
     });
     document.querySelectorAll('[data-cloud-stage]').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.cloudStage === hs.stageId));
@@ -1016,7 +1012,7 @@ function createCloudClient() {
         updateRoleUI();
         if (els.overlayTitle && !state.firstFrameRendered) {
           els.overlayTitle.textContent = 'Waiting for GPU.ai Keyframe…';
-          els.overlaySub.textContent = 'Streaming 16K MLS-MPM clay + NVIDIA TinyNeDO cloth';
+          els.overlaySub.textContent = 'Streaming CLAY-2.5D wet kaolin porcelain combat';
         }
         // Re-join automatically after transient reconnect if player already joined
         if (state.joined && state.myName) {
@@ -1404,7 +1400,6 @@ function createCloudClient() {
           p1Archetype: hs.p1Archetype || 'kaze',
           p2Archetype: hs.p2Archetype || 'kuro',
           stageId: hs.stageId || 'shrine',
-          weave: hs.weave || 'silk',
         });
         els.canvas?.focus({ preventScroll: true });
       });
@@ -1431,14 +1426,6 @@ function createCloudClient() {
         sound.playUiEarcon('select');
         const id = btn.dataset.cloudP2;
         sendCommand('selectP2', { archetypeId: id, archetype: id, p2Archetype: id });
-      });
-    });
-
-    document.querySelectorAll('[data-cloud-weave]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        sound.playUiEarcon('select');
-        const w = btn.dataset.cloudWeave;
-        sendCommand('setWeave', { weave: w, weaveId: w });
       });
     });
 

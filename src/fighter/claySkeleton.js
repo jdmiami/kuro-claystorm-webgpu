@@ -1,8 +1,8 @@
 /**
  * 3D Sculpted Clay Fighter Skeleton & Expressive Stop-Motion Martial Pose Evaluator
  * Outputs:
- *   1. Exact world joint positions (`joints`) for combat hitboxes & TinyNeDO cloth pins/capsules
- *   2. 12 oriented `BoneTransform` frames per fighter consumed directly by the WebGPU MLS-MPM compute shader
+ *   1. Exact world joint positions (`joints`) for combat hitboxes & analytic 3D SDF evaluation
+ *   2. 12 oriented `BoneTransform` frames per fighter consumed directly by the CLAY-2.5D WebGL2 renderer
  * Supports full locomotion degradation:
  *   - 2 legs intact: martial stride
  *   - 1 leg intact: asymmetric hop
@@ -10,7 +10,7 @@
  */
 
 import { clamp, lerp } from '../engine/math3d.js';
-import { BONES_PER_FIGHTER } from '../physics/clayMpmEngine.js';
+import { BONES_PER_FIGHTER } from '../engine/clayConstants.js';
 
 function makeBasisFromSegment(a, b, fallbackAxis = [0, 1, 0]) {
   let yx = b[0] - a[0], yy = b[1] - a[1], yz = b[2] - a[2];
@@ -420,27 +420,27 @@ export function evaluateClaySkeleton(fighter, time) {
   // Build world-space joints
   const toW = (lx, ly, lz) => [px + lx * f + jitter, Math.max(0.03, py + ly), pz + lz];
   const pelvis = toW(pelvisX, pelvisY, 0);
-  const buttCenter = toW(pelvisX + buttPush * 0.45 - 0.10, pelvisY - 0.04, 0);
+  const buttCenter = toW(pelvisX + buttPush * 0.40 - 0.055, pelvisY - 0.03, 0);
   const chest = toW(pelvisX + Math.sin(torsoLean) * 0.46, pelvisY + Math.cos(torsoLean) * 0.46, 0);
-  const neck = toW(pelvisX + Math.sin(torsoLean) * 0.56, pelvisY + Math.cos(torsoLean) * 0.56, 0);
+  const neck = toW(pelvisX + Math.sin(torsoLean) * 0.52, pelvisY + Math.cos(torsoLean) * 0.52, 0);
   const head = toW(
-    pelvisX + Math.sin(torsoLean) * 0.58 + headOff[0],
-    pelvisY + Math.cos(torsoLean) * 0.52 + headOff[1] - 0.34,
+    pelvisX + Math.sin(torsoLean) * 0.56 + headOff[0],
+    pelvisY + Math.cos(torsoLean) * 0.52 + headOff[1] - 0.47,
     headOff[2]
   );
 
-  const shZ = 0.24;
+  const shZ = 0.20;
   const shTwistX = Math.sin(torsoTwist) * 0.14;
-  const shoulderL = [chest[0] + shTwistX * f, chest[1] + 0.04, chest[2] - shZ];
-  const shoulderR = [chest[0] - shTwistX * f, chest[1] + 0.04, chest[2] + shZ];
+  const shoulderL = [chest[0] + shTwistX * f, chest[1] - 0.01, chest[2] - shZ];
+  const shoulderR = [chest[0] - shTwistX * f, chest[1] - 0.01, chest[2] + shZ];
 
   const handLW = toW(handL[0], handL[1], handL[2]);
   const handRW = toW(handR[0], handR[1], handR[2]);
   const [elbowL, wristL] = solveTwoBone(shoulderL, handLW, 0.34, 0.34, [-0.5 * f, -0.4, -0.7]);
   const [elbowR, wristR] = solveTwoBone(shoulderR, handRW, 0.34, 0.34, [-0.5 * f, -0.4, 0.7]);
 
-  const hipL = [pelvis[0], pelvis[1] - 0.05, pelvis[2] - 0.14];
-  const hipR = [pelvis[0], pelvis[1] - 0.05, pelvis[2] + 0.14];
+  const hipL = [pelvis[0], pelvis[1] - 0.05, pelvis[2] - 0.13];
+  const hipR = [pelvis[0], pelvis[1] - 0.05, pelvis[2] + 0.13];
   const footLW = toW(footL[0], footL[1], footL[2]);
   const footRW = toW(footR[0], footR[1], footR[2]);
 
@@ -483,7 +483,7 @@ export function evaluateClaySkeleton(fighter, time) {
   };
   fighter.joints = joints;
 
-  // Build 12 BoneTransform descriptors for the WebGPU MLS-MPM clay particle shader!
+  // Build 12 BoneTransform descriptors with exact world endpoints for CLAY-2.5D analytic SDF
   const sqBody = fighter.bodySquash || 0;
   const mkBone = (a, b, limbKey, extraMorph = 1.0, extraSquash = 0.0) => {
     const l = limbs[limbKey];
@@ -493,6 +493,9 @@ export function evaluateClaySkeleton(fighter, time) {
     const basis = makeBasisFromSegment(sa, sb);
     return {
       ...basis,
+      a: [sa[0], sa[1], sa[2]],
+      b: [sb[0], sb[1], sb[2]],
+      limbKey,
       morphScale: (l?.morphScale ?? 1.0) * extraMorph,
       squash: clamp((l?.squash ?? 0) + (l?.dents ?? 0) * 0.16 + sqBody + extraSquash, 0, 0.75),
       intact: l ? Boolean(l.intact) : true,
@@ -502,7 +505,7 @@ export function evaluateClaySkeleton(fighter, time) {
   const bones = new Array(BONES_PER_FIGHTER);
   bones[0] = mkBone(pelvis, chest, 'core');
   bones[1] = mkBone(neck, head, 'head', 1.0, headTilt * 0.1);
-  bones[2] = mkBone([buttCenter[0], buttCenter[1] - 0.08, buttCenter[2]], [buttCenter[0], buttCenter[1] + 0.08, buttCenter[2]], 'butt');
+  bones[2] = mkBone([buttCenter[0], buttCenter[1] - 0.06, buttCenter[2]], [buttCenter[0], buttCenter[1] + 0.06, buttCenter[2]], 'butt');
   bones[3] = mkBone(shoulderL, elbowL, 'lArm');
   bones[4] = mkBone(elbowL, wristL, 'lArm', limbs.lArm.morphScale > 1.2 ? 1.18 : 1.0);
   bones[5] = mkBone(shoulderR, elbowR, 'rArm');

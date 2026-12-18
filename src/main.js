@@ -1,7 +1,7 @@
 /**
  * KURO: CLAYSTORM — Zero-Graphics Intro & Cloud GPU / Browser GPU Launcher
- * Strictly avoids loading WebGPU modules, compiling WGSL shaders, or allocating
- * GPU buffers until the player chooses Browser GPU or passes an explicit launch flag.
+ * Strictly avoids loading CLAY-2.5D WebGL2 modules, compiling GLSL shaders, or allocating
+ * framebuffers until the player chooses Browser GPU or passes an explicit launch flag.
  */
 
 const VALID_MODES = new Set(['arcade', 'versus', 'training']);
@@ -118,15 +118,15 @@ function setCloudUiState(patch) {
     if (cloudState.containerReady && targetUrl) {
       powerBtn.disabled = false;
       powerBtn.querySelector('.btn-kicker').textContent = 'CLOUD GPU LIVE · ZERO LOCAL LOAD';
-      powerBtn.querySelector('.btn-main').textContent = '🚀 Open Cloud GPU Arena';
+      powerBtn.querySelector('.btn-main').textContent = 'Open Cloud GPU Arena';
     } else if (cloudState.status === 'starting' || cloudState.status === 'booting') {
       powerBtn.disabled = true;
       powerBtn.querySelector('.btn-kicker').textContent = 'BOOTING REMOTE RTX INSTANCE';
-      powerBtn.querySelector('.btn-main').textContent = '⏳ Starting Cloud GPU…';
+      powerBtn.querySelector('.btn-main').textContent = 'Starting Cloud GPU…';
     } else {
       powerBtn.disabled = false;
-      powerBtn.querySelector('.btn-kicker').textContent = 'RTX A4000 / L4 · ULTRA CLAY + 60FPS STREAM';
-      powerBtn.querySelector('.btn-main').textContent = '☁️ Turn On Cloud GPU & Play';
+      powerBtn.querySelector('.btn-kicker').textContent = 'REMOTE RTX CONTAINER';
+      powerBtn.querySelector('.btn-main').textContent = 'Turn On Cloud GPU & Play';
     }
   }
 }
@@ -146,7 +146,7 @@ async function refreshCloudStatus() {
         status: 'offline',
         configured: false,
         hasServerKey: true,
-        message: 'Standalone offline bundle loaded with zero graphics active. Pick a Browser GPU engine below to launch immediately.',
+        message: 'Standalone offline bundle loaded with zero graphics active. Launch CLAY-2.5D WebGL2 below.',
       });
     }
     return;
@@ -279,7 +279,7 @@ async function refreshCloudStatus() {
       containerReady: false,
       appUrl: active.appUrl || '',
       logTail: active.logTail || '',
-      message: `Cloud GPU ${(active.gpuType || '').toUpperCase()} is ${stageText} — loading WebGPU host stream…`,
+      message: `Cloud GPU ${(active.gpuType || '').toUpperCase()} is ${stageText} — loading CLAY-2.5D host stream…`,
     });
     schedulePoll(2600);
   } catch {
@@ -446,7 +446,7 @@ async function loadAndBootWebGpu(launchOpts = {}) {
     document.body.dataset.screen = 'intro';
     setCloudUiState({
       status: 'error',
-      message: `Failed to start WebGPU engine: ${err?.message || String(err)}`,
+      message: `Failed to start CLAY-2.5D WebGL2 engine: ${err?.message || String(err)}`,
     });
   }
 }

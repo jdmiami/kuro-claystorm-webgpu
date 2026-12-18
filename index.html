@@ -3,58 +3,58 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#1e1916">
+  <meta name="theme-color" content="#D2DFD7">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>KURO: CLAYSTORM — WebGPU MLS-MPM Clay &amp; NVIDIA TinyNeDO 3D Fighter</title>
-  <meta name="description" content="Stop-motion 3D WebGPU clay martial fighter powered by GPU MLS-MPM particle clay bodies, NVIDIA TinyNeDO v3 neural cloth garments, localized limb loss, and 6-limb anatomical controls.">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>KURO: CLAYSTORM — Jingdezhen Wet Kaolin Slip</title>
+  <meta name="description" content="CLAY-2.5D porcelain martial fighter in a sunlit Jingdezhen kiln courtyard. Dent wet kaolin clay, shatter limbs, butt-slam, and vacuum fallen slip into patchwork regrowth.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="src/styles/main.css">
 </head>
 <body data-screen="intro">
-  <!-- Full-viewport Native WebGPU 3D Canvas -->
-  <canvas id="game-canvas" aria-label="KURO: CLAYSTORM 3D WebGPU Arena"></canvas>
+  <!-- Full-viewport CLAY-2.5D WebGL2 Canvas -->
+  <canvas id="game-canvas" aria-label="KURO: CLAYSTORM Jingdezhen Kiln Courtyard"></canvas>
 
-  <!-- Subtle stop-motion tactile clay grain overlay (inline SVG data URI, zero external URLs) -->
-  <div class="clay-grain-overlay" aria-hidden="true"></div>
+  <!-- Subtle glazed porcelain micro-grain overlay (inline SVG data URI, zero external URLs) -->
+  <div class="porcelain-grain" aria-hidden="true"></div>
 
-  <!-- WebGPU Fallback Banner (only shown if navigator.gpu fails) -->
-  <section id="webgpu-error" class="clay-card webgpu-error" hidden aria-live="assertive">
-    <h1 class="clay-heading">WebGPU Required</h1>
-    <p id="webgpu-error-msg">KURO: CLAYSTORM runs GPU MLS-MPM clay particle physics and NVIDIA TinyNeDO v3 neural cloth directly on WebGPU.</p>
-    <p class="clay-muted">Open in Chrome 113+, Edge 113+, or Safari 18+ over localhost or HTTPS.</p>
+  <!-- WebGL2 Error Fallback (only shown if WebGL2 fails) -->
+  <section id="webgpu-error" class="porcelain-panel webgpu-error" hidden aria-live="assertive">
+    <h1 class="seal-heading">WebGL2 Required</h1>
+    <p id="webgpu-error-msg">KURO: CLAYSTORM renders its CLAY-2.5D Jingdezhen kiln engine with pure WebGL2.</p>
+    <p class="porcelain-muted">Open in a current Safari, Chrome, Edge, or Firefox browser.</p>
   </section>
 
-  <!-- Zero-Graphics Pre-Boot Intro Screen (Loads zero WebGPU / shaders until selected) -->
-  <section id="intro-gate" class="intro-gate" aria-label="Choose Cloud GPU or Browser GPU">
+  <!-- Zero-Graphics Pre-Boot Intro Screen (Loads zero WebGL2 / shaders until selected) -->
+  <section id="intro-gate" class="intro-gate" aria-label="Choose Cloud GPU or Browser Launch">
     <div class="intro-shell">
       <div class="intro-header">
-        <span class="intro-kicker">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span>KURO: CLAYSTORM · ENGINE LAUNCHER</span>
-        </span>
-        <h1 class="intro-title">Choose Your Engine Before Booting</h1>
+        <div class="intro-stamp-row">
+          <span class="cobalt-stamp" aria-hidden="true">窯</span>
+          <span class="intro-kicker">KURO: CLAYSTORM · JINGDEZHEN EDITION</span>
+        </div>
+        <h1 class="intro-title">Choose Your Engine</h1>
         <p class="intro-subtitle">
-          No WebGPU shaders or clay physics are loaded yet. Power on a remote RTX Cloud GPU (turns on automatically for you) or launch straight on your browser GPU.
+          Zero shaders or graphics loaded yet. Power on a remote Cloud GPU stream or launch the ultra-light CLAY-2.5D WebGL2 engine directly in your browser.
         </p>
       </div>
 
       <div class="intro-grid">
         <article class="intro-card intro-card-cloud" aria-labelledby="intro-cloud-heading">
           <div class="intro-card-top">
-            <span class="intro-card-label">Option A · Remote RTX Host</span>
+            <span class="intro-card-label">Option A · Remote GPU Stream</span>
             <span id="intro-cloud-status-badge" class="intro-status-badge" data-state="checking">Checking Cloud GPU…</span>
           </div>
           <h2 id="intro-cloud-heading" class="intro-card-title">Cloud GPU Server (GPU.ai)</h2>
           <p id="intro-cloud-status-text" class="intro-card-desc">
-            Boots a dedicated NVIDIA RTX container running Ultra WebGPU + NeDO cloth &amp; streams smooth video straight to any phone or laptop with zero local GPU load.
+            Boots a dedicated RTX container and streams smooth 60fps video straight to any phone or laptop with zero local GPU load.
           </p>
 
           <div class="intro-hours-row" role="group" aria-label="Cloud GPU auto-stop timer">
             <span class="intro-hours-label">Auto-Stop:</span>
-            <button id="btn-intro-hours-1" class="clay-pill-btn intro-hours-pill" type="button" data-hours="1" aria-pressed="false">1h Max</button>
-            <button id="btn-intro-hours-2" class="clay-pill-btn intro-hours-pill" type="button" data-hours="2" aria-pressed="true">2h Max</button>
+            <button id="btn-intro-hours-1" class="porcelain-chip intro-hours-pill" type="button" data-hours="1" aria-pressed="false">1h Max</button>
+            <button id="btn-intro-hours-2" class="porcelain-chip intro-hours-pill" type="button" data-hours="2" aria-pressed="true">2h Max</button>
           </div>
 
           <div id="intro-gpuai-key-wrap" class="intro-key-wrap" hidden>
@@ -66,39 +66,39 @@
           <pre id="intro-cloud-log" class="intro-cloud-log" hidden></pre>
 
           <div class="intro-actions">
-            <button id="btn-intro-cloud-power" class="clay-btn clay-btn-cloud" type="button">
-              <span class="btn-kicker">RTX A4000 / L4 · ULTRA CLAY + 60FPS STREAM</span>
-              <span class="btn-main">☁️ Turn On Cloud GPU &amp; Play</span>
+            <button id="btn-intro-cloud-power" class="kiln-btn kiln-btn-cobalt" type="button">
+              <span class="btn-kicker">REMOTE RTX CONTAINER</span>
+              <span class="btn-main">Turn On Cloud GPU &amp; Play</span>
             </button>
-            <a id="btn-intro-cloud-enter" class="clay-btn clay-btn-jade" href="cloud.html" hidden>
+            <a id="btn-intro-cloud-enter" class="kiln-btn kiln-btn-jade" href="cloud.html" hidden>
               <span class="btn-kicker">REMOTE CONTAINER READY</span>
-              <span class="btn-main">🚀 Enter Cloud GPU Arena →</span>
+              <span class="btn-main">Enter Cloud GPU Arena →</span>
             </a>
             <div class="intro-subrow">
-              <button id="btn-intro-cloud-stop" class="clay-pill-btn" type="button" hidden>⏹ Turn Off Cloud GPU</button>
-              <a id="btn-intro-cloud-client" class="clay-pill-btn" href="cloud.html">Direct Room Client →</a>
+              <button id="btn-intro-cloud-stop" class="porcelain-chip" type="button" hidden>Turn Off Cloud GPU</button>
+              <a id="btn-intro-cloud-client" class="porcelain-chip" href="cloud.html">Direct Room Client →</a>
             </div>
           </div>
         </article>
 
         <article class="intro-card" aria-labelledby="intro-local-heading">
           <div class="intro-card-top">
-            <span class="intro-card-label">Option B · On-Device WebGPU</span>
+            <span class="intro-card-label">Option B · On-Device WebGL2</span>
             <span class="intro-status-badge" data-state="ready">Instant · $0.00/hr</span>
           </div>
-          <h2 id="intro-local-heading" class="intro-card-title">Browser GPU (No Remote Server)</h2>
+          <h2 id="intro-local-heading" class="intro-card-title">Browser Engine (CLAY-2.5D)</h2>
           <p class="intro-card-desc">
-            Loads cohesive MLS-MPM clay physics &amp; NeDO cloth right inside your browser. Pick <strong>Full Efficiency</strong> for iPhone 14 Pro Max / battery play or <strong>Full WebGPU</strong> for full resolution &amp; SSAO lighting.
+            Runs live 3D sculpted kaolin slip baked to crisp 2D relit MatCap layers right on your phone or laptop. Zero compute shaders, universal compatibility.
           </p>
 
           <div class="intro-actions">
-            <button id="btn-intro-efficiency" class="clay-btn clay-btn-jade" type="button">
-              <span class="btn-kicker">60FPS BATTERY &amp; IPHONE OPTIMAL</span>
-              <span class="btn-main">⚡ Browser GPU — Full Efficiency</span>
+            <button id="btn-intro-efficiency" class="kiln-btn kiln-btn-jade" type="button">
+              <span class="btn-kicker">BATTERY &amp; MOBILE OPTIMAL</span>
+              <span class="btn-main">Eco Mode — Fast Browser</span>
             </button>
-            <button id="btn-intro-local" class="clay-btn clay-btn-primary" type="button">
-              <span class="btn-kicker">FULL HDR · SSAO · BLOBBY CLAY</span>
-              <span class="btn-main">🎮 Browser GPU — Full WebGPU</span>
+            <button id="btn-intro-local" class="kiln-btn kiln-btn-slate" type="button">
+              <span class="btn-kicker">FULL SPRITE RESOLUTION</span>
+              <span class="btn-main">Launch Jingdezhen Arena</span>
             </button>
           </div>
         </article>
@@ -106,22 +106,22 @@
     </div>
   </section>
 
-  <!-- Compact Persistent Top HUD Bar (< 10% viewport height) -->
+  <!-- Persistent Top Navigation & Battle Status Bar -->
   <header id="hud-topbar" class="hud-topbar">
-    <div id="hud-brand-pill" class="clay-pill brand-pill">
-      <span class="brand-dot" aria-hidden="true"></span>
+    <div id="hud-brand-pill" class="porcelain-tag brand-pill">
+      <span class="cobalt-dot" aria-hidden="true"></span>
       <span class="brand-title">KURO: CLAYSTORM</span>
-      <span id="tech-badge" class="tech-badge">WebGPU · NeDO v3</span>
+      <span id="tech-badge" class="tech-badge">CLAY-2.5D</span>
     </div>
 
-    <!-- Live Combat Status Bar (visible during fight & training) -->
+    <!-- Live Porcelain Combat Status Bar (visible during fight & training) -->
     <div id="combat-hud" class="combat-hud" hidden>
-      <!-- P1 Clay Fighter Status + Anatomical Doll -->
+      <!-- P1 Fighter Status + Porcelain Limb Doll -->
       <div class="fighter-hud fighter-hud-p1">
-        <div class="doll-wrap" title="P1 Clay Limb Integrity">
+        <div class="doll-frame" title="P1 Porcelain Integrity">
           <svg id="p1-doll" class="clay-doll" viewBox="0 0 44 54" aria-label="Player 1 Limb Integrity">
             <circle class="doll-part" data-limb="head" cx="22" cy="9" r="6.5" />
-            <rect class="doll-part" data-limb="core" x="15" y="17" width="14" height="14" rx="6" />
+            <rect class="doll-part" data-limb="core" x="15" y="17" width="14" height="14" rx="5.5" />
             <ellipse class="doll-part" data-limb="butt" cx="22" cy="33" rx="8.5" ry="5" />
             <rect class="doll-part" data-limb="lArm" x="4" y="17" width="9" height="16" rx="4.5" />
             <rect class="doll-part" data-limb="rArm" x="31" y="17" width="9" height="16" rx="4.5" />
@@ -139,29 +139,28 @@
             </div>
             <span id="p1-hp-val" class="hp-num">1000</span>
           </div>
-          <div class="clay-bar hp-bar">
+          <div class="porcelain-bar hp-bar">
             <div id="p1-hp-trail" class="hp-trail" style="width:100%"></div>
             <div id="p1-hp-fill" class="hp-fill hp-fill-p1" style="width:100%"></div>
           </div>
           <div class="sub-bars">
-            <div class="clay-bar posture-bar" title="Posture Fracture">
+            <div class="porcelain-bar posture-bar" title="Fracture Posture">
               <div id="p1-posture" class="posture-fill" style="width:0%"></div>
             </div>
-            <div class="clay-bar ki-bar" title="Clay Burst Ki">
+            <div class="porcelain-bar ki-bar" title="Slip Burst Ki">
               <div id="p1-ki" class="ki-fill" style="width:35%"></div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Center Clay Round Clock -->
-      <div class="clock-pod clay-pill">
+      <!-- Center Ming-Cobalt Round Seal -->
+      <div class="round-seal">
         <span id="hud-round-label" class="clock-round">R1</span>
         <span id="hud-timer" class="clock-time">99</span>
-        <span id="hud-fps" class="clock-fps">60 FPS</span>
       </div>
 
-      <!-- P2 Clay Fighter Status + Anatomical Doll -->
+      <!-- P2 Fighter Status + Porcelain Limb Doll -->
       <div class="fighter-hud fighter-hud-p2">
         <div class="meter-stack">
           <div class="meter-row-top meter-row-p2">
@@ -173,23 +172,23 @@
             <span id="p2-loco" class="loco-tag">STRIDE</span>
             <span id="p2-name" class="fighter-name">KURO</span>
           </div>
-          <div class="clay-bar hp-bar hp-bar-rtl">
+          <div class="porcelain-bar hp-bar hp-bar-rtl">
             <div id="p2-hp-trail" class="hp-trail" style="width:100%"></div>
             <div id="p2-hp-fill" class="hp-fill hp-fill-p2" style="width:100%"></div>
           </div>
           <div class="sub-bars">
-            <div class="clay-bar ki-bar" title="Clay Burst Ki">
+            <div class="porcelain-bar ki-bar" title="Slip Burst Ki">
               <div id="p2-ki" class="ki-fill" style="width:35%"></div>
             </div>
-            <div class="clay-bar posture-bar" title="Posture Fracture">
+            <div class="porcelain-bar posture-bar" title="Fracture Posture">
               <div id="p2-posture" class="posture-fill" style="width:0%"></div>
             </div>
           </div>
         </div>
-        <div class="doll-wrap" title="P2 Clay Limb Integrity">
+        <div class="doll-frame" title="P2 Porcelain Integrity">
           <svg id="p2-doll" class="clay-doll" viewBox="0 0 44 54" aria-label="Player 2 Limb Integrity">
             <circle class="doll-part" data-limb="head" cx="22" cy="9" r="6.5" />
-            <rect class="doll-part" data-limb="core" x="15" y="17" width="14" height="14" rx="6" />
+            <rect class="doll-part" data-limb="core" x="15" y="17" width="14" height="14" rx="5.5" />
             <ellipse class="doll-part" data-limb="butt" cx="22" cy="33" rx="8.5" ry="5" />
             <rect class="doll-part" data-limb="lArm" x="4" y="17" width="9" height="16" rx="4.5" />
             <rect class="doll-part" data-limb="rArm" x="31" y="17" width="9" height="16" rx="4.5" />
@@ -200,33 +199,33 @@
       </div>
     </div>
 
-    <!-- Compact Utility Clay Buttons -->
+    <!-- Compact Utility Buttons -->
     <div class="topbar-actions">
-      <button id="btn-efficiency" class="clay-icon-btn clay-eff-btn" type="button" aria-pressed="false" aria-label="Toggle Full Efficiency Mode for Maximum Browser FPS">
-        <span>⚡ Full Efficiency</span>
+      <button id="btn-efficiency" class="util-btn" type="button" aria-pressed="false" aria-label="Toggle Eco Mode">
+        <span>Eco Mode</span>
       </button>
-      <a id="btn-cloud-arena" class="clay-icon-btn clay-cloud-btn" href="cloud.html">☁️ Cloud GPU</a>
-      <button id="btn-stage-picker" class="clay-icon-btn" type="button" popovertarget="popover-stage" aria-label="Select Arena Stage">
-        <span>Arena</span>
+      <a id="btn-cloud-arena" class="util-btn" href="cloud.html">Cloud GPU</a>
+      <button id="btn-stage-picker" class="util-btn" type="button" popovertarget="popover-stage" aria-label="Select Courtyard">
+        <span>Courtyard</span>
       </button>
-      <button id="btn-settings" class="clay-icon-btn" type="button" popovertarget="popover-settings" aria-label="Settings and NeDO Fabric">
-        <span>Studio</span>
+      <button id="btn-settings" class="util-btn" type="button" popovertarget="popover-settings" aria-label="Kiln Settings">
+        <span>Settings</span>
       </button>
-      <button id="btn-toggle-pad" class="clay-icon-btn" type="button" aria-pressed="true" aria-label="Toggle 6-Limb Clay Pad">
-        <span>Limb Pad</span>
+      <button id="btn-toggle-pad" class="util-btn battle-only-btn" type="button" aria-pressed="true" aria-label="Toggle 6-Limb Controls">
+        <span>Pad</span>
       </button>
-      <button id="btn-pause" class="clay-icon-btn clay-icon-accent" type="button" hidden aria-label="Pause Match">
+      <button id="btn-pause" class="util-btn util-btn-accent" type="button" hidden aria-label="Pause Match">
         <span>Pause</span>
       </button>
     </div>
   </header>
 
-  <!-- Live Callouts & Center Stop-Motion Banner -->
-  <div id="callout-p1" class="clay-callout callout-p1" hidden aria-live="polite">
+  <!-- Live Callouts & Center Stamp Banner -->
+  <div id="callout-p1" class="porcelain-callout callout-p1" hidden aria-live="polite">
     <strong class="callout-title"></strong>
     <span class="callout-sub"></span>
   </div>
-  <div id="callout-p2" class="clay-callout callout-p2" hidden aria-live="polite">
+  <div id="callout-p2" class="porcelain-callout callout-p2" hidden aria-live="polite">
     <strong class="callout-title"></strong>
     <span class="callout-sub"></span>
   </div>
@@ -235,125 +234,116 @@
     <div id="banner-sub" class="banner-sub">SCULPT OR SHATTER</div>
   </div>
 
-  <!-- Title & Character Select Stop-Motion Claymorphism Overlay (floats cleanly around live 3D showcase!) -->
+  <!-- Uncluttered Title & Fighter Select Framing Live Jingdezhen Courtyard -->
   <main id="title-overlay" class="title-overlay">
     <section id="title-hero" class="title-hero">
-      <div class="clay-pill showcase-pill">
-        <span id="showcase-stage-label">Live WebGPU Showcase · Storm-Lit Basalt Shrine</span>
+      <div class="hero-caption">
+        <span id="showcase-stage-label">Kiln Drying Yard</span>
         <span class="pill-sep">·</span>
-        <span id="showcase-sim-label">MLS-MPM Clay + TinyNeDO v3 Cloth</span>
+        <span id="showcase-sim-label">Jingdezhen Wet Kaolin Slip</span>
       </div>
       <h1 class="hero-title">KURO: CLAYSTORM</h1>
-      <p class="hero-sub">Pure GPU particle clay warriors in NVIDIA TinyNeDO garments. Dent, morph, pop limbs off, butt-slam, and vacuum fallen clay into patchwork limbs.</p>
       <div class="mode-dock">
-        <button id="btn-play-arcade" class="clay-btn clay-btn-primary" type="button" data-mode="arcade">
-          <span class="btn-kicker">1P CAMPAIGN</span>
+        <button id="btn-play-arcade" class="kiln-btn kiln-btn-cobalt" type="button" data-mode="arcade">
+          <span class="btn-kicker">1P DUEL</span>
           <span class="btn-main">Arcade Duel</span>
         </button>
-        <button id="btn-play-versus" class="clay-btn" type="button" data-mode="versus">
+        <button id="btn-play-versus" class="kiln-btn kiln-btn-slate" type="button" data-mode="versus">
           <span class="btn-kicker">LOCAL 2P</span>
           <span class="btn-main">Clay Versus</span>
         </button>
-        <button id="btn-play-training" class="clay-btn clay-btn-jade" type="button" data-mode="training">
-          <span class="btn-kicker">DOJO LAB</span>
-          <span class="btn-main">Clay Sculpt Lab</span>
+        <button id="btn-play-training" class="kiln-btn kiln-btn-jade" type="button" data-mode="training">
+          <span class="btn-kicker">PRACTICE</span>
+          <span class="btn-main">Sculpt Lab</span>
         </button>
-        <a id="btn-play-cloud" class="clay-btn clay-btn-cloud" href="cloud.html">
-          <span class="btn-kicker">GPU.AI 60FPS STREAM</span>
-          <span class="btn-main">☁️ Cloud Arena</span>
+        <a id="btn-play-cloud" class="kiln-btn kiln-btn-soft" href="cloud.html">
+          <span class="btn-kicker">GPU.AI</span>
+          <span class="btn-main">Cloud Arena</span>
         </a>
-        <button id="btn-hero-efficiency" class="clay-btn clay-btn-eff" type="button" aria-pressed="false">
-          <span class="btn-kicker">ULTRA-FAST WEBGPU</span>
-          <span class="btn-main" id="hero-eff-label">⚡ Efficiency: Off</span>
+        <button id="btn-hero-efficiency" class="kiln-btn kiln-btn-soft" type="button" aria-pressed="false">
+          <span class="btn-kicker">BATTERY</span>
+          <span class="btn-main" id="hero-eff-label">Eco Mode: Off</span>
         </button>
-        <button id="btn-open-codex" class="clay-btn clay-btn-soft" type="button">
-          <span class="btn-kicker">6-LIMB GUIDE</span>
-          <span class="btn-main">Controls &amp; Codex</span>
+        <button id="btn-open-codex" class="kiln-btn kiln-btn-soft" type="button">
+          <span class="btn-kicker">GUIDE</span>
+          <span class="btn-main">Controls</span>
         </button>
       </div>
     </section>
 
-    <!-- Fighter & Cloth Select Sculpted Clay Dock -->
-    <section id="select-panel" class="select-panel clay-card" hidden aria-label="Clay Warrior and Cloth Select">
+    <!-- Fighter Select Porcelain Tray -->
+    <section id="select-panel" class="select-panel porcelain-panel" hidden aria-label="Porcelain Fighter Select">
       <div class="select-header">
-        <button id="btn-back-title" class="clay-pill-btn" type="button">← Modes</button>
+        <button id="btn-back-title" class="porcelain-chip" type="button">← Modes</button>
         <div class="select-title-wrap">
-          <span id="select-mode-label" class="select-kicker">ARCADE DUEL</span>
-          <h2 class="select-heading">Choose Clay Fighter &amp; NeDO Cloth</h2>
+          <span id="select-mode-label" class="select-kicker">1P KILN DUEL</span>
+          <h2 class="select-heading">Choose Porcelain Fighter</h2>
         </div>
-        <button id="btn-start-match" class="clay-btn clay-btn-primary select-go-btn" type="button">
-          Enter Arena →
+        <button id="btn-start-match" class="kiln-btn kiln-btn-cobalt select-go-btn" type="button">
+          Enter Courtyard →
         </button>
       </div>
 
-      <div class="warrior-grid" role="group" aria-label="Player 1 Clay Archetype">
-        <button id="card-kaze" class="clay-warrior-card" type="button" data-archetype="kaze" aria-pressed="true">
-          <span class="clay-swatch" style="--swatch:#43b39c"></span>
+      <div class="warrior-grid" role="group" aria-label="Player 1 Porcelain Fighter">
+        <button id="card-kaze" class="warrior-tile" type="button" data-archetype="kaze" aria-pressed="true">
+          <span class="clay-swatch" style="--swatch:#E0EDE7; --vein:#1A4E94"></span>
           <strong class="w-name">KAZE</strong>
-          <span class="w-role">Jade Clay Ronin</span>
-          <span class="w-cloth">Silk Tunic + Sash</span>
+          <span class="w-role">Celadon Slip Striker</span>
+          <span class="w-crest">Topknot Crest</span>
         </button>
-        <button id="card-kuro" class="clay-warrior-card" type="button" data-archetype="kuro" aria-pressed="false">
-          <span class="clay-swatch" style="--swatch:#e69e38"></span>
+        <button id="card-kuro" class="warrior-tile" type="button" data-archetype="kuro" aria-pressed="false">
+          <span class="clay-swatch" style="--swatch:#7B9890; --vein:#1A4E94"></span>
           <strong class="w-name">KURO</strong>
-          <span class="w-role">Ochre Kiln Brawler</span>
-          <span class="w-cloth">Linen Tunic + Sash</span>
+          <span class="w-role">Jade Kaolin Mauler</span>
+          <span class="w-crest">Swept Fin Crest</span>
         </button>
-        <button id="card-shin" class="clay-warrior-card" type="button" data-archetype="shin" aria-pressed="false">
-          <span class="clay-swatch" style="--swatch:#ebe0cc"></span>
+        <button id="card-shin" class="warrior-tile" type="button" data-archetype="shin" aria-pressed="false">
+          <span class="clay-swatch" style="--swatch:#C5D8E3; --vein:#173F7A"></span>
           <strong class="w-name">SHIN</strong>
-          <span class="w-role">Porcelain Sun Lancer</span>
-          <span class="w-cloth">Silk Tunic + Sash</span>
+          <span class="w-role">Qingbai Glaze Lancer</span>
+          <span class="w-crest">Twin Lotus Crest</span>
         </button>
-        <button id="card-raijin" class="clay-warrior-card" type="button" data-archetype="raijin" aria-pressed="false">
-          <span class="clay-swatch" style="--swatch:#db5540"></span>
+        <button id="card-raijin" class="warrior-tile" type="button" data-archetype="raijin" aria-pressed="false">
+          <span class="clay-swatch" style="--swatch:#465F5B; --vein:#D9EAE3"></span>
           <strong class="w-name">RAIJIN</strong>
-          <span class="w-role">Cinder Clay Striker</span>
-          <span class="w-cloth">Heavy Gi + Sash</span>
+          <span class="w-role">Kiln-Slate Breaker</span>
+          <span class="w-crest">Craggy Fin Crest</span>
         </button>
       </div>
 
       <div class="select-footer-row">
         <div class="control-group">
-          <span class="group-label">Opponent Clay</span>
-          <div class="seg-clay" role="group" aria-label="Opponent Archetype">
-            <button id="p2-kaze" class="seg-clay-btn" type="button" data-p2="kaze" aria-pressed="false">Kaze</button>
-            <button id="p2-kuro" class="seg-clay-btn" type="button" data-p2="kuro" aria-pressed="true">Kuro</button>
-            <button id="p2-shin" class="seg-clay-btn" type="button" data-p2="shin" aria-pressed="false">Shin</button>
-            <button id="p2-raijin" class="seg-clay-btn" type="button" data-p2="raijin" aria-pressed="false">Raijin</button>
+          <span class="group-label">Opponent</span>
+          <div class="seg-group" role="group" aria-label="Opponent Archetype">
+            <button id="p2-kaze" class="seg-btn" type="button" data-p2="kaze" aria-pressed="false">Kaze</button>
+            <button id="p2-kuro" class="seg-btn" type="button" data-p2="kuro" aria-pressed="true">Kuro</button>
+            <button id="p2-shin" class="seg-btn" type="button" data-p2="shin" aria-pressed="false">Shin</button>
+            <button id="p2-raijin" class="seg-btn" type="button" data-p2="raijin" aria-pressed="false">Raijin</button>
           </div>
         </div>
         <div class="control-group">
           <span class="group-label">AI Difficulty</span>
-          <div class="seg-clay" role="group" aria-label="AI Difficulty">
-            <button id="diff-novice" class="seg-clay-btn" type="button" data-diff="novice" aria-pressed="false">Novice</button>
-            <button id="diff-adept" class="seg-clay-btn" type="button" data-diff="adept" aria-pressed="true">Adept</button>
-            <button id="diff-master" class="seg-clay-btn" type="button" data-diff="master" aria-pressed="false">Master</button>
-          </div>
-        </div>
-        <div class="control-group">
-          <span class="group-label">NeDO Fabric</span>
-          <div class="seg-clay" role="group" aria-label="TinyNeDO Cloth Weave">
-            <button id="weave-silk" class="seg-clay-btn" type="button" data-weave="silk" aria-pressed="true">Silk</button>
-            <button id="weave-linen" class="seg-clay-btn" type="button" data-weave="linen" aria-pressed="false">Linen</button>
-            <button id="weave-denim" class="seg-clay-btn" type="button" data-weave="denim" aria-pressed="false">Heavy Gi</button>
+          <div class="seg-group" role="group" aria-label="AI Difficulty">
+            <button id="diff-novice" class="seg-btn" type="button" data-diff="novice" aria-pressed="false">Novice</button>
+            <button id="diff-adept" class="seg-btn" type="button" data-diff="adept" aria-pressed="true">Adept</button>
+            <button id="diff-master" class="seg-btn" type="button" data-diff="master" aria-pressed="false">Master</button>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Dojo Training Telemetry Clay Pill -->
-  <aside id="training-pill" class="clay-card training-pill" hidden aria-label="Dojo Frame & Clay Telemetry">
+  <!-- Practice Lab Telemetry Strip -->
+  <aside id="training-pill" class="porcelain-panel training-pill" hidden aria-label="Sculpt Lab Frame Data">
     <div class="tr-stat"><span class="tr-k">Move</span><strong id="tr-move">—</strong></div>
     <div class="tr-stat"><span class="tr-k">Target</span><strong id="tr-target">—</strong></div>
     <div class="tr-stat"><span class="tr-k">Adv</span><strong id="tr-adv">0F</strong></div>
     <div class="tr-stat"><span class="tr-k">S / A / R</span><strong id="tr-frames">0 / 0 / 0</strong></div>
     <div class="tr-stat"><span class="tr-k">Dmg</span><strong id="tr-dmg">0 / 0</strong></div>
-    <div class="tr-stat"><span class="tr-k">Floor Clay</span><strong id="tr-floor">0</strong></div>
+    <div class="tr-stat"><span class="tr-k">Floor Slip</span><strong id="tr-floor">0</strong></div>
     <label class="tr-select-wrap">
       <span>Dummy</span>
-      <select id="select-ai-stance" class="clay-select">
+      <select id="select-ai-stance" class="porcelain-select">
         <option value="cpu">CPU Spar</option>
         <option value="stand">Stand Still</option>
         <option value="guard">Auto Guard</option>
@@ -361,196 +351,179 @@
     </label>
   </aside>
 
-  <!-- Sculpted Stop-Motion 6-Limb Anatomical Control Pad (Clickable Mouse + Multi-Touch + Live Crumble State!) -->
-  <section id="limb-pad" class="limb-pad" hidden aria-label="6-Limb Clay Controls">
-    <!-- Left Movement Stick + Floor Clay Pool Indicator -->
+  <!-- 6-Limb Porcelain Control Pad (Mouse + Multi-Touch + Live Mass / Crack State) -->
+  <section id="limb-pad" class="limb-pad" hidden aria-label="6-Limb Controls">
     <div class="pad-left-col">
-      <div id="touch-stick" class="clay-stick" role="application" aria-label="Movement Joystick">
-        <div class="stick-hint">MOVE / JUMP</div>
-        <div id="touch-stick-knob" class="clay-stick-knob" aria-hidden="true"></div>
+      <div id="touch-stick" class="porcelain-stick" role="application" aria-label="Movement Joystick">
+        <div class="stick-hint">MOVE</div>
+        <div id="touch-stick-knob" class="stick-knob" aria-hidden="true"></div>
       </div>
-      <div class="clay-pill floor-clay-pill" title="Fallen clay available to vacuum and regrow missing limbs">
-        <span>Floor Clay</span>
+      <div class="porcelain-tag floor-clay-pill" title="Fallen slip available to absorb and regrow missing limbs">
+        <span>Floor Slip</span>
         <strong id="floor-clay-val">0</strong>
       </div>
     </div>
 
-    <!-- Right Anatomical 6-Limb Body-Map Cluster -->
     <div class="pad-right-cluster">
-      <!-- Directional Aim Selector (High = Head, Mid = Arms/Core, Low = Legs/Butt) -->
-      <div class="aim-strip clay-pill" role="group" aria-label="Target Limb Height">
+      <div class="aim-strip porcelain-tag" role="group" aria-label="Target Limb Height">
         <span class="aim-label">AIM</span>
-        <button id="aim-high" class="aim-btn" type="button" data-aim="high" aria-pressed="false">High (Head)</button>
-        <button id="aim-mid" class="aim-btn" type="button" data-aim="mid" aria-pressed="true">Mid (Arms)</button>
-        <button id="aim-low" class="aim-btn" type="button" data-aim="low" aria-pressed="false">Low (Legs)</button>
+        <button id="aim-high" class="aim-btn" type="button" data-aim="high" aria-pressed="false">High</button>
+        <button id="aim-mid" class="aim-btn" type="button" data-aim="mid" aria-pressed="true">Mid</button>
+        <button id="aim-low" class="aim-btn" type="button" data-aim="low" aria-pressed="false">Low</button>
       </div>
 
       <div class="bodymap-grid">
-        <!-- Row 1: HEAD (top center) + Utility Guard & Dash -->
-        <button id="limb-btn-guard" class="clay-util-btn" type="button" data-pad-action="guard">
+        <button id="limb-btn-guard" class="pad-util-btn" type="button" data-pad-action="guard">
           <span class="l-key">SPC</span>
-          <span class="l-name">Guard / Parry</span>
+          <span class="l-name">Parry</span>
         </button>
-        <button id="limb-btn-head" class="clay-limb-btn limb-head" type="button" data-limb-btn="head">
+        <button id="limb-btn-head" class="pad-limb-btn limb-head" type="button" data-limb-btn="head">
           <span class="l-key">H</span>
           <span class="l-name">HEAD</span>
           <span class="l-mass" id="mass-head">100%</span>
         </button>
-        <button id="limb-btn-dash" class="clay-util-btn" type="button" data-pad-action="dash">
+        <button id="limb-btn-dash" class="pad-util-btn" type="button" data-pad-action="dash">
           <span class="l-key">SHF</span>
           <span class="l-name">Dash</span>
         </button>
 
-        <!-- Row 2: L-ARM · BUTT · R-ARM -->
-        <button id="limb-btn-lArm" class="clay-limb-btn limb-arm" type="button" data-limb-btn="lArm">
+        <button id="limb-btn-lArm" class="pad-limb-btn limb-arm" type="button" data-limb-btn="lArm">
           <span class="l-key">U</span>
           <span class="l-name">L-ARM</span>
           <span class="l-mass" id="mass-lArm">100%</span>
         </button>
-        <button id="limb-btn-butt" class="clay-limb-btn limb-butt" type="button" data-limb-btn="butt">
+        <button id="limb-btn-butt" class="pad-limb-btn limb-butt" type="button" data-limb-btn="butt">
           <span class="l-key">L</span>
           <span class="l-name">BUTT</span>
           <span class="l-mass" id="mass-butt">100%</span>
         </button>
-        <button id="limb-btn-rArm" class="clay-limb-btn limb-arm" type="button" data-limb-btn="rArm">
+        <button id="limb-btn-rArm" class="pad-limb-btn limb-arm" type="button" data-limb-btn="rArm">
           <span class="l-key">I</span>
           <span class="l-name">R-ARM</span>
           <span class="l-mass" id="mass-rArm">100%</span>
         </button>
 
-        <!-- Row 3: L-LEG · REGROW ABSORB · R-LEG -->
-        <button id="limb-btn-lLeg" class="clay-limb-btn limb-leg" type="button" data-limb-btn="lLeg">
+        <button id="limb-btn-lLeg" class="pad-limb-btn limb-leg" type="button" data-limb-btn="lLeg">
           <span class="l-key">J</span>
           <span class="l-name">L-LEG</span>
           <span class="l-mass" id="mass-lLeg">100%</span>
         </button>
-        <button id="limb-btn-absorb" class="clay-util-btn clay-absorb-btn" type="button" data-pad-action="absorb" title="Hold Down + Guard to vacuum fallen clay and regrow patchwork limbs!">
+        <button id="limb-btn-absorb" class="pad-util-btn pad-absorb-btn" type="button" data-pad-action="absorb" title="Hold Down + Guard to vacuum fallen slip and regrow patchwork limbs">
           <span class="l-key">S+SPC</span>
-          <span class="l-name">Absorb Clay</span>
+          <span class="l-name">Absorb</span>
         </button>
-        <button id="limb-btn-rLeg" class="clay-limb-btn limb-leg" type="button" data-limb-btn="rLeg">
+        <button id="limb-btn-rLeg" class="pad-limb-btn limb-leg" type="button" data-limb-btn="rLeg">
           <span class="l-key">K</span>
           <span class="l-name">R-LEG</span>
           <span class="l-mass" id="mass-rLeg">100%</span>
         </button>
       </div>
 
-      <!-- Full-Ki Claystorm Nova Trigger -->
-      <button id="limb-btn-burst" class="clay-burst-btn" type="button" data-pad-action="burst" disabled>
-        <span>O · CLAYSTORM SPLAT NOVA</span>
+      <button id="limb-btn-burst" class="pad-burst-btn" type="button" data-pad-action="burst" disabled>
+        <span>O · SLIP NOVA</span>
         <span id="burst-ki-label">35% KI</span>
       </button>
     </div>
   </section>
 
-  <!-- Native [popover] Arena Stage Selector -->
-  <div id="popover-stage" class="clay-popover" popover>
-    <div class="pop-header">Sculpted 3D Arena</div>
+  <!-- Native [popover] Courtyard Selector -->
+  <div id="popover-stage" class="porcelain-popover" popover>
+    <div class="pop-header">Jingdezhen Courtyard</div>
     <div class="pop-list">
-      <button id="stage-shrine" class="clay-stage-btn" type="button" data-stage="shrine" aria-pressed="true">
-        <strong>Storm-Lit Basalt Shrine</strong>
-        <span>3D Coastal Ocean · Golden Sunset · Torii</span>
+      <button id="stage-shrine" class="stage-btn" type="button" data-stage="shrine" aria-pressed="true">
+        <strong>Kiln Drying Yard</strong>
+        <span>Sunlit Ming racks &amp; wet kiln-slate</span>
       </button>
-      <button id="stage-courtyard" class="clay-stage-btn" type="button" data-stage="courtyard" aria-pressed="false">
-        <strong>Moonlit Bamboo Courtyard</strong>
-        <span>Rain-Rippled Moat · Swaying Bamboo</span>
+      <button id="stage-courtyard" class="stage-btn" type="button" data-stage="courtyard" aria-pressed="false">
+        <strong>Cobalt Glaze Pavilion</strong>
+        <span>Overcast mist &amp; cobalt banners</span>
       </button>
-      <button id="stage-sanctum" class="clay-stage-btn" type="button" data-stage="sanctum" aria-pressed="false">
-        <strong>Solar Forge Sanctum</strong>
-        <span>Volcanic Magma · Bronze Obelisks</span>
+      <button id="stage-sanctum" class="stage-btn" type="button" data-stage="sanctum" aria-pressed="false">
+        <strong>Moonlit Firing Courtyard</strong>
+        <span>Ember kiln arch &amp; night celadon</span>
       </button>
     </div>
   </div>
 
-  <!-- Native [popover] Studio, MPM Clay Density & TinyNeDO Cloth Settings -->
-  <div id="popover-settings" class="clay-popover" popover>
-    <div class="pop-header">Clay &amp; NeDO Studio</div>
+  <!-- Native [popover] Kiln Studio Settings -->
+  <div id="popover-settings" class="porcelain-popover" popover>
+    <div class="pop-header">Courtyard Settings</div>
     <div class="setting-row">
-      <span class="setting-label">MPM Clay Density</span>
-      <div class="seg-clay" role="group" aria-label="Clay Particle Density">
-        <button id="qual-efficient" class="seg-clay-btn" type="button" data-quality="efficient" aria-pressed="false">⚡ Eco</button>
-        <button id="qual-balanced" class="seg-clay-btn" type="button" data-quality="balanced" aria-pressed="true">Balanced</button>
-        <button id="qual-high" class="seg-clay-btn" type="button" data-quality="high" aria-pressed="false">High</button>
-        <button id="qual-ultra" class="seg-clay-btn" type="button" data-quality="ultra" aria-pressed="false">Ultra</button>
-        <button id="qual-cloudUltra" class="seg-clay-btn" type="button" data-quality="cloudUltra" aria-pressed="false">☁️ 16K</button>
-      </div>
-    </div>
-    <div class="setting-row">
-      <span class="setting-label">TinyNeDO Weave</span>
-      <div class="seg-clay" role="group" aria-label="NeDO Cloth Weave">
-        <button id="set-weave-silk" class="seg-clay-btn" type="button" data-weave="silk" aria-pressed="true">Silk</button>
-        <button id="set-weave-linen" class="seg-clay-btn" type="button" data-weave="linen" aria-pressed="false">Linen</button>
-        <button id="set-weave-denim" class="seg-clay-btn" type="button" data-weave="denim" aria-pressed="false">Heavy Gi</button>
+      <span class="setting-label">Sprite Detail</span>
+      <div class="seg-group" role="group" aria-label="Render Quality">
+        <button id="qual-efficient" class="seg-btn" type="button" data-quality="efficient" aria-pressed="false">Eco</button>
+        <button id="qual-balanced" class="seg-btn" type="button" data-quality="balanced" aria-pressed="true">Balanced</button>
+        <button id="qual-high" class="seg-btn" type="button" data-quality="high" aria-pressed="false">High</button>
       </div>
     </div>
     <label class="setting-row">
       <span class="setting-label">Master Audio</span>
-      <input id="slider-master" class="clay-range" type="range" min="0" max="100" value="72">
+      <input id="slider-master" class="porcelain-range" type="range" min="0" max="100" value="72">
     </label>
     <div class="setting-row">
       <span class="setting-label">Mute Sound</span>
-      <button id="btn-mute-audio" class="clay-pill-btn" type="button" aria-pressed="false">Sound On</button>
+      <button id="btn-mute-audio" class="porcelain-chip" type="button" aria-pressed="false">Sound On</button>
     </div>
     <div class="setting-row">
       <span class="setting-label">Reduced Motion</span>
-      <button id="btn-reduced-motion" class="clay-pill-btn" type="button" aria-pressed="false">Off</button>
+      <button id="btn-reduced-motion" class="porcelain-chip" type="button" aria-pressed="false">Off</button>
     </div>
   </div>
 
-  <!-- Native <dialog> Pause Modal (zero role/aria-modal per Modern Web Guidance) -->
-  <dialog id="pause-dialog" class="clay-dialog" aria-labelledby="pause-title">
-    <div class="dialog-kicker">COMBAT PAUSED</div>
-    <h1 id="pause-title" class="dialog-title">Clay Duel Suspended</h1>
-    <p class="dialog-desc">Take a breath, inspect controls, or reshape the duel.</p>
+  <!-- Native <dialog> Pause Modal -->
+  <dialog id="pause-dialog" class="porcelain-dialog" aria-labelledby="pause-title">
+    <div class="dialog-kicker">MATCH PAUSED</div>
+    <h1 id="pause-title" class="dialog-title">Kiln Duel Suspended</h1>
+    <p class="dialog-desc">Inspect 6-limb moves or reshape the bout.</p>
     <form method="dialog" class="dialog-actions">
-      <button id="btn-resume" class="clay-btn clay-btn-primary" value="resume" autofocus>Resume Duel</button>
-      <button id="btn-pause-codex" class="clay-btn" type="button">6-Limb Controls &amp; Codex</button>
-      <button id="btn-pause-restart" class="clay-btn" value="restart">Restart Round</button>
-      <button id="btn-return-select" class="clay-btn clay-btn-soft" value="select">Warrior Select</button>
+      <button id="btn-resume" class="kiln-btn kiln-btn-cobalt" value="resume" autofocus>Resume Duel</button>
+      <button id="btn-pause-codex" class="kiln-btn kiln-btn-soft" type="button">6-Limb Guide</button>
+      <button id="btn-pause-restart" class="kiln-btn kiln-btn-slate" value="restart">Restart Round</button>
+      <button id="btn-return-select" class="kiln-btn kiln-btn-soft" value="select">Fighter Select</button>
     </form>
   </dialog>
 
-  <!-- Native <dialog> 6-Limb Controls & Clay Physics Codex (light-dismiss closedby="any") -->
-  <dialog id="codex-dialog" class="clay-dialog clay-dialog-wide" closedby="any" aria-labelledby="codex-title">
-    <div class="dialog-kicker">ANATOMICAL CLAY COMBAT GUIDE</div>
-    <h1 id="codex-title" class="dialog-title">6-Limb Controls &amp; Physics Codex</h1>
+  <!-- Native <dialog> 6-Limb Guide -->
+  <dialog id="codex-dialog" class="porcelain-dialog porcelain-dialog-wide" closedby="any" aria-labelledby="codex-title">
+    <div class="dialog-kicker">JINGDEZHEN COMBAT CODEX</div>
+    <h1 id="codex-title" class="dialog-title">6-Limb Porcelain Controls</h1>
     <div class="codex-grid">
       <div class="codex-block">
-        <h2>6 Anatomical Limb Buttons (P1)</h2>
+        <h2>Limb Buttons (P1)</h2>
         <ul>
-          <li><kbd>H</kbd> <strong>Head</strong> — Clay Headbutt / Hold: Bowling-Ball Cranial Ram</li>
-          <li><kbd>U</kbd> <strong>L-Arm</strong> — Left Clay Jab / Hold: Giant Mallet Smash</li>
-          <li><kbd>I</kbd> <strong>R-Arm</strong> — Right Clay Hook / Hold: Right Clay Hammer</li>
-          <li><kbd>L</kbd> <strong>Butt</strong> — Hip-Check Bash / Hold: Sumo Pancake Butt Slam / <strong>Air+L</strong>: Meteor Butt Drop!</li>
-          <li><kbd>J</kbd> <strong>L-Leg</strong> — Left Snap Kick / Hold: Elastic Whip Kick</li>
-          <li><kbd>K</kbd> <strong>R-Leg</strong> — Right Crescent Kick / Hold: Launcher Kick</li>
+          <li><kbd>H</kbd> <strong>Head</strong> — Headbutt / Hold: Cranial Ram</li>
+          <li><kbd>U</kbd> <strong>L-Arm</strong> — Left Jab / Hold: Mallet Smash</li>
+          <li><kbd>I</kbd> <strong>R-Arm</strong> — Right Hook / Hold: Clay Hammer</li>
+          <li><kbd>L</kbd> <strong>Butt</strong> — Hip-Check / Hold: Sumo Slam / <strong>Air+L</strong>: Meteor Drop</li>
+          <li><kbd>J</kbd> <strong>L-Leg</strong> — Snap Kick / Hold: Whip Kick</li>
+          <li><kbd>K</kbd> <strong>R-Leg</strong> — Crescent Kick / Hold: Launcher</li>
         </ul>
       </div>
       <div class="codex-block">
-        <h2>Degradation, Targeting &amp; Patchwork Regrow</h2>
+        <h2>Dents, Collapse &amp; Patchwork Regrow</h2>
         <ul>
-          <li><kbd>W</kbd>/<kbd>S</kbd> + Limb — Aim <strong>High</strong> (Head), <strong>Mid</strong> (Arms/Core), or <strong>Low</strong> (Legs/Butt)</li>
-          <li><strong>Lose Arm</strong> — Button crumbles &amp; TinyNeDO sleeve droops limp</li>
-          <li><strong>Lose 1 Leg</strong> — Forced to <strong>Hop</strong>; <strong>Lose 2 Legs</strong> — <strong>Butt-Scoot</strong>!</li>
-          <li><kbd>S</kbd> + <kbd>Space</kbd> — <strong>Vacuum Floor Clay</strong> (yours or enemy's!) to regrow <strong>Patchwork Limbs</strong></li>
-          <li><kbd>Space</kbd> (tap on hit) — <strong>Perfect Parry</strong> (0.18× slow-mo + 25 Ki)</li>
-          <li><kbd>O</kbd> / <kbd>Enter</kbd> (100 Ki) — <strong>Claystorm Splat Nova</strong></li>
+          <li><kbd>W</kbd>/<kbd>S</kbd> + Limb — Aim <strong>High</strong>, <strong>Mid</strong>, or <strong>Low</strong></li>
+          <li><strong>Light Hits</strong> carve craters; <strong>same-spot hits</strong> cave inward</li>
+          <li><strong>Hard / Charged Hits</strong> shear wet kaolin chunks onto the flagstones</li>
+          <li><strong>Lose 1 Leg</strong> — Hop · <strong>Lose 2 Legs</strong> — Butt-Scoot</li>
+          <li><kbd>S</kbd> + <kbd>Space</kbd> — <strong>Absorb Floor Slip</strong> for patchwork regrowth</li>
+          <li><kbd>Space</kbd> (on hit) — <strong>Perfect Parry</strong> · <kbd>O</kbd> — <strong>Slip Nova</strong></li>
         </ul>
       </div>
     </div>
     <form method="dialog" class="dialog-actions-row">
-      <button id="btn-close-codex" class="clay-btn clay-btn-primary" value="close" autofocus>Got It — Sculpt &amp; Fight</button>
+      <button id="btn-close-codex" class="kiln-btn kiln-btn-cobalt" value="close" autofocus>Got It — Enter Courtyard</button>
     </form>
   </dialog>
 
   <!-- Native <dialog> Victory Modal -->
-  <dialog id="victory-dialog" class="clay-dialog" aria-labelledby="victory-title">
+  <dialog id="victory-dialog" class="porcelain-dialog" aria-labelledby="victory-title">
     <div class="dialog-kicker">MATCH COMPLETE</div>
     <h1 id="victory-title" class="dialog-title">KAZE WINS!</h1>
-    <p id="victory-summary" class="dialog-desc">2 — 0 · Master of Stop-Motion Clay</p>
+    <p id="victory-summary" class="dialog-desc">2 — 0 · Kiln Courtyard Champion</p>
     <form method="dialog" class="dialog-actions">
-      <button id="btn-rematch" class="clay-btn clay-btn-primary" value="rematch" autofocus>Rematch</button>
-      <button id="btn-victory-select" class="clay-btn clay-btn-soft" value="select">Warrior Select</button>
+      <button id="btn-rematch" class="kiln-btn kiln-btn-cobalt" value="rematch" autofocus>Rematch</button>
+      <button id="btn-victory-select" class="kiln-btn kiln-btn-soft" value="select">Fighter Select</button>
     </form>
   </dialog>
 

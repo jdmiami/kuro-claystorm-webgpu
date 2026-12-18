@@ -1,14 +1,16 @@
 /**
- * Stop-Motion Claymorphism HUD, Anatomical Limb Doll & 6-Limb Pad Controller
+ * Jingdezhen Porcelain HUD, Anatomical Doll & 6-Limb Pad Controller
+ * Style #04: Jingdezhen Wet Kaolin Slip
+ *
  * Features:
- *   - Updates live sculpted clay dolls (`#p1-doll`, `#p2-doll`) & 6 crumbling limb buttons (`#limb-btn-*`)
- *   - Clickable & multi-touch body-map pad (supports hold-to-morph charging!)
+ *   - Updates live porcelain limb-integrity dolls (`#p1-doll`, `#p2-doll`) & 6 limb buttons
+ *   - Clickable & multi-touch body-map pad (supports hold-to-morph charging)
  *   - Native `<dialog>` modals with pointer-bounds light-dismiss fallback when `closedBy` is unsupported
  *   - Native `[popover]` panels with `beforetoggle` anchor fallback when `position-area` is unsupported
  */
 
 import { ATTACK_LIMBS, CLAY_ARCHETYPES, LIMB_IDS } from '../combat/clayMoveset.js';
-import { STAGE_CONFIGS } from '../engine/arenaRenderer.js';
+import { STAGE_CONFIGS } from '../engine/clayConstants.js';
 
 export function createClayHudController(callbacks = {}) {
   const $ = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
@@ -34,7 +36,6 @@ export function createClayHudController(callbacks = {}) {
     calloutP2: $('callout-p2'),
     hudRound: $('hud-round-label'),
     hudTimer: $('hud-timer'),
-    hudFps: $('hud-fps'),
     floorClayVal: $('floor-clay-val'),
     p1Name: $('p1-name'),
     p2Name: $('p2-name'),
@@ -80,7 +81,6 @@ export function createClayHudController(callbacks = {}) {
   let bannerTimeout = null;
   const calloutTimers = [null, null];
 
-  // Live mouse/multi-touch state for the 6-limb pad
   const padInput = {
     moveX: 0,
     jump: false,
@@ -98,7 +98,6 @@ export function createClayHudController(callbacks = {}) {
 
   function setupDialogFallbacks() {
     if (typeof document === 'undefined') return;
-    // Light-dismiss fallback when HTMLDialogElement.prototype.closedBy is unsupported
     if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
       const outside = (e, dlg) => {
         const r = dlg.getBoundingClientRect();
@@ -111,7 +110,6 @@ export function createClayHudController(callbacks = {}) {
       }
     }
 
-    // Popover anchor fallback when CSS `position-area` is unsupported (clamped for narrow mobile viewports)
     if (typeof CSS !== 'undefined' && !CSS.supports('position-area: bottom')) {
       for (const pop of document.querySelectorAll('[popover]')) {
         pop.addEventListener('beforetoggle', (ev) => {
@@ -137,7 +135,6 @@ export function createClayHudController(callbacks = {}) {
     if (typeof document === 'undefined') return;
     setupDialogFallbacks();
 
-    // Title mode buttons
     for (const id of ['btn-play-arcade', 'btn-play-versus', 'btn-play-training']) {
       $(id)?.addEventListener('click', (e) => {
         earcon('confirm');
@@ -157,35 +154,24 @@ export function createClayHudController(callbacks = {}) {
       callbacks.onStartMatch?.();
     });
 
-    // Warrior select cards (P1)
     for (const btn of document.querySelectorAll('[data-archetype]')) {
       btn.addEventListener('click', () => {
         earcon('select');
         callbacks.onSelectP1?.(btn.dataset.archetype);
       });
     }
-    // P2 select buttons
     for (const btn of document.querySelectorAll('[data-p2]')) {
       btn.addEventListener('click', () => {
         earcon('select');
         callbacks.onSelectP2?.(btn.dataset.p2);
       });
     }
-    // AI difficulty
     for (const btn of document.querySelectorAll('[data-diff]')) {
       btn.addEventListener('click', () => {
         earcon('select');
         callbacks.onSelectDifficulty?.(btn.dataset.diff);
       });
     }
-    // TinyNeDO weave toggles (select panel + settings popover)
-    for (const btn of document.querySelectorAll('[data-weave]')) {
-      btn.addEventListener('click', () => {
-        earcon('select');
-        callbacks.onWeaveChange?.(btn.dataset.weave);
-      });
-    }
-    // Stage buttons
     for (const btn of document.querySelectorAll('[data-stage]')) {
       btn.addEventListener('click', () => {
         earcon('select');
@@ -193,7 +179,6 @@ export function createClayHudController(callbacks = {}) {
         $('popover-stage')?.hidePopover?.();
       });
     }
-    // MPM clay particle density presets
     for (const btn of document.querySelectorAll('[data-quality]')) {
       btn.addEventListener('click', () => {
         earcon('select');
@@ -201,7 +186,6 @@ export function createClayHudController(callbacks = {}) {
       });
     }
 
-    // Audio & Reduced Motion settings
     $('slider-master')?.addEventListener('input', (e) => {
       callbacks.onAudioChange?.({ master: Number(e.target.value) / 100 });
     });
@@ -219,7 +203,6 @@ export function createClayHudController(callbacks = {}) {
       callbacks.onReducedMotionChange?.(next);
     });
 
-    // 1-Click Full Efficiency Mode toggles (topbar + title hero)
     const toggleEff = () => {
       earcon('confirm');
       callbacks.onEfficiencyToggle?.();
@@ -227,7 +210,6 @@ export function createClayHudController(callbacks = {}) {
     $('btn-efficiency')?.addEventListener('click', toggleEff);
     $('btn-hero-efficiency')?.addEventListener('click', toggleEff);
 
-    // Limb Pad toggle & Pause
     els.btnTogglePad?.addEventListener('click', () => {
       padVisible = !padVisible;
       els.btnTogglePad.setAttribute('aria-pressed', String(padVisible));
@@ -244,7 +226,6 @@ export function createClayHudController(callbacks = {}) {
       els.codexDialog?.showModal();
     });
 
-    // Native <dialog> close hooks (reset returnValue per Modern Web Guidance!)
     els.pauseDialog?.addEventListener('close', () => {
       const rv = els.pauseDialog.returnValue;
       els.pauseDialog.returnValue = '';
@@ -271,12 +252,10 @@ export function createClayHudController(callbacks = {}) {
       else if (rv === 'select') callbacks.onReturnSelect?.();
     });
 
-    // Dojo AI stance
     els.selectAiStance?.addEventListener('change', (e) => {
       callbacks.onTrainingStanceChange?.(e.target.value);
     });
 
-    // Directional Aim buttons on 6-Limb Pad
     for (const btn of document.querySelectorAll('[data-aim]')) {
       btn.addEventListener('click', () => {
         padInput.aimZone = btn.dataset.aim;
@@ -287,7 +266,6 @@ export function createClayHudController(callbacks = {}) {
       });
     }
 
-    // 6 Sculpted Anatomical Limb Buttons (support tap AND hold-to-morph via pointerdown/pointerup!)
     for (const limbId of ATTACK_LIMBS) {
       const btn = $(`limb-btn-${limbId}`);
       if (!btn) continue;
@@ -305,7 +283,6 @@ export function createClayHudController(callbacks = {}) {
       btn.addEventListener('lostpointercapture', release);
     }
 
-    // Guard, Dash, Absorb Clay, and Claystorm Burst buttons
     const bindHold = (id, onDown, onUp) => {
       const btn = $(id);
       if (!btn) return;
@@ -323,7 +300,6 @@ export function createClayHudController(callbacks = {}) {
     bindHold('limb-btn-absorb', () => { padInput.crouch = true; padInput.guard = true; }, () => { padInput.crouch = false; padInput.guard = false; });
     bindHold('limb-btn-burst', () => { padInput.burst = true; }, () => { padInput.burst = false; });
 
-    // Multi-touch virtual movement joystick
     if (els.touchStick) {
       let stickPid = null;
       const updateStick = (clientX, clientY) => {
@@ -384,31 +360,29 @@ export function createClayHudController(callbacks = {}) {
     updatePadVisibility();
   }
 
-  function syncSelection({ mode, p1Archetype, p2Archetype, aiDifficulty, stageId, weave, quality, efficiencyMode }) {
+  function syncSelection({ mode, p1Archetype, p2Archetype, aiDifficulty, stageId, quality, efficiencyMode }) {
     if (typeof document === 'undefined') return;
     if (els.selectModeLabel) {
-      els.selectModeLabel.textContent = mode === 'versus' ? 'LOCAL 2P VERSUS' : mode === 'training' ? 'CLAY SCULPT LAB' : '1P ARCADE DUEL';
+      els.selectModeLabel.textContent = mode === 'versus' ? 'LOCAL 2P VERSUS' : mode === 'training' ? 'KILN SCULPT LAB' : '1P KILN DUEL';
     }
     const stageCfg = STAGE_CONFIGS[stageId] || STAGE_CONFIGS.shrine;
-    if (els.showcaseStage) els.showcaseStage.textContent = `Live WebGPU Showcase · ${stageCfg.name}`;
+    if (els.showcaseStage) els.showcaseStage.textContent = stageCfg.name;
 
     const effOn = Boolean(efficiencyMode);
     const btnEff = $('btn-efficiency');
     if (btnEff) {
       btnEff.setAttribute('aria-pressed', String(effOn));
       const span = btnEff.querySelector('span');
-      if (span) span.textContent = effOn ? '⚡ Efficiency: ON' : '⚡ Full Efficiency';
+      if (span) span.textContent = effOn ? 'Eco: ON' : 'Eco Mode';
     }
     const heroEff = $('btn-hero-efficiency');
     if (heroEff) heroEff.setAttribute('aria-pressed', String(effOn));
     const heroEffLabel = $('hero-eff-label');
-    if (heroEffLabel) heroEffLabel.textContent = effOn ? '⚡ Efficiency: ON' : '⚡ Efficiency: Off';
+    if (heroEffLabel) heroEffLabel.textContent = effOn ? 'Eco Mode: ON' : 'Eco Mode: Off';
     const techBadge = $('tech-badge');
-    if (techBadge) techBadge.textContent = effOn ? 'WebGPU · ⚡ Eco' : 'WebGPU · NeDO v3';
+    if (techBadge) techBadge.textContent = effOn ? 'CLAY-2.5D · Eco' : 'CLAY-2.5D';
     if (els.showcaseSim) {
-      els.showcaseSim.textContent = effOn
-        ? '⚡ Full Efficiency WebGPU (1,400 MPM + Fast NeDO v3)'
-        : 'MLS-MPM Clay + TinyNeDO v3 Cloth';
+      els.showcaseSim.textContent = effOn ? 'Wet Kaolin · Eco Sprite Cache' : 'Jingdezhen Wet Kaolin Slip';
     }
 
     for (const b of document.querySelectorAll('[data-archetype]')) {
@@ -422,9 +396,6 @@ export function createClayHudController(callbacks = {}) {
     }
     for (const b of document.querySelectorAll('[data-stage]')) {
       b.setAttribute('aria-pressed', String(b.dataset.stage === stageId));
-    }
-    for (const b of document.querySelectorAll('[data-weave]')) {
-      b.setAttribute('aria-pressed', String(b.dataset.weave === weave));
     }
     for (const b of document.querySelectorAll('[data-quality]')) {
       b.setAttribute('aria-pressed', String(b.dataset.quality === quality));
@@ -445,16 +416,14 @@ export function createClayHudController(callbacks = {}) {
     }
   }
 
-  function updateHud(state, perf = {}) {
+  function updateHud(state) {
     if (!state || !state.fighters) return;
     const [p1, p2] = state.fighters;
 
-    if (els.hudRound) els.hudRound.textContent = state.mode === 'training' ? 'DOJO' : `R${state.roundNumber}`;
+    if (els.hudRound) els.hudRound.textContent = state.mode === 'training' ? 'LAB' : `R${state.roundNumber}`;
     if (els.hudTimer) els.hudTimer.textContent = state.mode === 'training' ? '∞' : String(state.roundTimer).padStart(2, '0');
-    if (els.hudFps) els.hudFps.textContent = `${Math.round(perf.fps || 60)} FPS`;
     if (els.floorClayVal) els.floorClayVal.textContent = String(state.looseClayPool || 0);
 
-    // P1 & P2 meters
     if (els.p1Name) els.p1Name.textContent = p1.name;
     if (els.p2Name) els.p2Name.textContent = p2.name;
     if (els.p1HpVal) els.p1HpVal.textContent = String(p1.hp);
@@ -486,7 +455,6 @@ export function createClayHudController(callbacks = {}) {
     updateDoll(els.p1Doll, p1);
     updateDoll(els.p2Doll, p2);
 
-    // Update live 6-Limb Crumbling Clay Buttons for P1!
     for (const limbId of ATTACK_LIMBS) {
       const btn = $(`limb-btn-${limbId}`);
       const massEl = $(`mass-${limbId}`);
@@ -505,7 +473,6 @@ export function createClayHudController(callbacks = {}) {
       if (els.burstKiLabel) els.burstKiLabel.textContent = p1.ki >= 100 ? 'READY!' : `${Math.round(p1.ki)}% KI`;
     }
 
-    // Training Lab Telemetry
     if (state.mode === 'training' && state.trainingStats) {
       const ts = state.trainingStats;
       if (els.trMove) els.trMove.textContent = ts.lastMoveName;
@@ -554,11 +521,11 @@ export function createClayHudController(callbacks = {}) {
   function openVictory({ winnerName, p1Wins, p2Wins }) {
     if (!els.victoryDialog) return;
     if (els.victoryTitle) els.victoryTitle.textContent = `${winnerName} WINS!`;
-    if (els.victorySummary) els.victorySummary.textContent = `${p1Wins} — ${p2Wins} · Sculpted Clay Champion`;
+    if (els.victorySummary) els.victorySummary.textContent = `${p1Wins} — ${p2Wins} · Kiln Courtyard Champion`;
     if (!els.victoryDialog.open) els.victoryDialog.showModal();
   }
 
-  function showFatalWebGpuError(msg) {
+  function showFatalError(msg) {
     if (els.webgpuErr) els.webgpuErr.hidden = false;
     if (els.webgpuErrMsg) els.webgpuErrMsg.textContent = msg;
   }
@@ -574,7 +541,8 @@ export function createClayHudController(callbacks = {}) {
     openPause,
     closePause,
     openVictory,
-    showFatalWebGpuError,
+    showFatalError,
+    showFatalWebGpuError: showFatalError,
     getTouchInputState() {
       return padInput;
     },

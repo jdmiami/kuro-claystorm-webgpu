@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "KURO: CLAYSTORM — AAA 3D WebGPU Stop-Motion Clay Martial Fighter with GPU MLS-MPM Particle Clay Physics and NVIDIA TinyNeDO v3 Neural Cloth",
+  "description": "KURO: CLAYSTORM — Jingdezhen Wet Kaolin Slip 60FPS CLAY-2.5D WebGL2 Clay Fighter (no clothing, zero external dependencies)",
   "scripts": {
     "dev": "node deploy/gpu-ai/server.mjs",
     "start": "node deploy/gpu-ai/server.mjs",

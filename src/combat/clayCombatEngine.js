@@ -116,7 +116,7 @@ export function createClayCombatEngine(events = {}) {
   let aiDifficulty = 'adept';
   let trainingStance = 'cpu';
   let bannerText = 'LIVE CLAY SHOWCASE';
-  let bannerSubtext = 'GPU MLS-MPM CLAY + NVIDIA TINY-NEDO CLOTH';
+  let bannerSubtext = 'CLAY-2.5D · JINGDEZHEN WET KAOLIN SLIP';
   let looseClayPool = 0; // tracks total clay mass knocked onto the arena floor available for vacuum regrowth!
 
   const trainingStats = {
@@ -196,7 +196,7 @@ export function createClayCombatEngine(events = {}) {
     if (mode === 'showcase') {
       phase = 'showcase';
       bannerText = 'LIVE CLAY SHOWCASE';
-      bannerSubtext = 'GPU MLS-MPM CLAY + TINY-NEDO v3 CLOTH';
+      bannerSubtext = 'CLAY-2.5D · WET KAOLIN SLIP';
     } else if (mode === 'training') {
       phase = 'fight';
       bannerText = '';
@@ -325,6 +325,8 @@ export function createClayCombatEngine(events = {}) {
       attacker.vel[0] = -attacker.facing * 5.2;
       timeScale = 0.18;
       slowMoTimer = 0.42;
+      const atkAi = attacker.id === 0 ? ai0 : ai1;
+      atkAi.recordOutcome?.('parry', { move, moveId: move.id });
       events.onParry?.({ defender: defender.id, attacker: attacker.id, pos: hitPos });
       events.onCallout?.({ slot: defender.id, text: 'PERFECT PARRY', subtext: '+25 KI · TIME SLOW', kind: 'parry' });
       return;
@@ -339,6 +341,7 @@ export function createClayCombatEngine(events = {}) {
       defender.hitstopFrames = attacker.hitstopFrames;
       triggerOzzHitFlinch(defender, targetZone, attacker.facing, 0.55);
 
+      const atkAi = attacker.id === 0 ? ai0 : ai1;
       if (defender.posture >= 100) {
         // GUARD CRUSH!
         defender.posture = 0;
@@ -346,9 +349,11 @@ export function createClayCombatEngine(events = {}) {
         defender.hitstunFrames = 34;
         defender.animState = 'guardCrush';
         defender.animFrame = 0;
+        atkAi.recordOutcome?.('guardCrush', { move, moveId: move.id });
         events.onGuardCrush?.({ defender: defender.id, pos: hitPos, dir: [attacker.facing, 0.25, 0], targetZone });
         events.onCallout?.({ slot: attacker.id, text: 'CLAY CRUSH!', subtext: 'GUARD SHATTERED', kind: 'crush' });
       } else {
+        atkAi.recordOutcome?.('block', { move, moveId: move.id });
         events.onBlock?.({ defender: defender.id, pos: hitPos, dir: [attacker.facing, 0.1, 0], targetZone });
       }
       return;
@@ -488,6 +493,9 @@ export function createClayCombatEngine(events = {}) {
       trainingStats.comboDamage = attacker.comboCount <= 1 ? trainingStats.lastDamage : trainingStats.comboDamage + trainingStats.lastDamage;
     }
 
+    const atkAi = attacker.id === 0 ? ai0 : ai1;
+    atkAi.recordOutcome?.(severedLimb ? 'sever' : 'hit', { move, moveId: move.id });
+
     events.onHit?.({
       attacker: attacker.id,
       defender: defender.id,
@@ -622,6 +630,17 @@ export function createClayCombatEngine(events = {}) {
 
         if (f.animFrame >= move.startup && f.animFrame < move.startup + move.active) {
           f.activeHitbox = computeActiveHitbox(f, move);
+          if (f.animFrame === move.startup && f.activeHitbox) {
+            events.onMoveActive?.({
+              slot: f.id,
+              move,
+              pos: [...f.activeHitbox.b],
+              dirX: f.facing,
+              limb: move.limb,
+              charged: Boolean(move.charged),
+              color: f.clayRgb,
+            });
+          }
         } else {
           f.activeHitbox = null;
         }
@@ -1035,6 +1054,10 @@ export function createClayCombatEngine(events = {}) {
         p2Wins,
         looseClayPool: Math.round(looseClayPool),
         trainingStats: { ...trainingStats },
+        aiStats: {
+          p1: ai0.getDebugStats(),
+          p2: ai1.getDebugStats(),
+        },
         fighters,
       };
     },

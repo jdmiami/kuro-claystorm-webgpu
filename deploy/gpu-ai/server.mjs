@@ -50,7 +50,6 @@ const ALLOWED_CMD_ACTIONS = new Set([
   'selectStage',
   'selectP1',
   'selectP2',
-  'setWeave',
   'setQuality',
   'setEfficiency',
   'setDifficulty',

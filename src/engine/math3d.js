@@ -167,6 +167,18 @@ export const mat4 = {
     out[14] = far * near * nf;
     return out;
   },
+  /** Right-handed perspective projection mapping Z to OpenGL/WebGL2 [-1, 1]. */
+  perspectiveGL(out, fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy * 0.5);
+    const nf = 1.0 / (near - far);
+    out.fill(0);
+    out[0] = f / Math.max(aspect, 1e-4);
+    out[5] = f;
+    out[10] = (far + near) * nf;
+    out[11] = -1;
+    out[14] = 2 * far * near * nf;
+    return out;
+  },
   /** Right-handed orthographic projection mapping Z to WebGPU [0, 1]. */
   ortho(out, left, right, bottom, top, near, far) {
     const lr = 1 / (left - right);
@@ -446,7 +458,10 @@ export function createCameraRig() {
       return viewMat;
     },
     getProjMatrix(aspect) {
-      return mat4.perspective(projMat, fov, aspect, 0.15, 160.0);
+      return mat4.perspectiveGL(projMat, fov, aspect, 0.15, 160.0);
+    },
+    getProjMatrixGL(aspect) {
+      return mat4.perspectiveGL(projMat, fov, aspect, 0.15, 160.0);
     },
     getEyePos() {
       return eyeArr;
